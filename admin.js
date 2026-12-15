@@ -1236,10 +1236,32 @@ function formatWhatsAppDate(date, language = 'zh') {
       : 'Not specified';
   }
 
+  const timeZone = 'Asia/Kuala_Lumpur';
+
+  if (language === 'zh') {
+    const parts = new Intl.DateTimeFormat('zh-CN', {
+      timeZone,
+      weekday: 'long',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23'
+    }).formatToParts(d);
+
+    const { day, month, year, weekday, hour, minute } =
+      Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+    const minutes = minute === '00' ? '' : ':' + minute;
+    const period = Number(hour) < 12 ? 'am' : 'pm';
+
+    return `${day}/${month}/${year} (${weekday})${Number(hour) % 12 || 12}${minutes}${period}`;
+  }
+
   return d.toLocaleString(
-    language === 'zh' ? 'zh-CN' : 'en-MY',
+    'en-MY',
     {
-      timeZone: 'Asia/Kuala_Lumpur',
+      timeZone,
       weekday: 'short',
       day: 'numeric',
       month: 'short',

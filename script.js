@@ -384,7 +384,7 @@ function chooseDay(value) {
   if (!value || value < dateInput.min) value = dateInput.min;
   dateInput.value = byId('chartDate').value = value;
   drawDays();
-  validateTime();
+  validateTime('date');
   loadAvailability();
 }
 
@@ -397,14 +397,12 @@ function getWindow() {
   return {value, start, duration, end};
 }
 
-function suggestEndTime() {
-  const minutes = timeToMins(byId('time').value);
-  if (minutes === null || minutes > 22 * 60 + 30) return;
-  // Default to two hours, shortened in half-hour steps near closing.
-  const slots = Math.min(4, Math.floor((23 * 60 - minutes) / 30));
-  const end = minutes + slots * 30;
-  byId('endTime').value = [Math.floor(end / 60), end % 60]
-    .map(n => String(n).padStart(2, '0')).join(':');
+function timeHint() {
+  if (!byId('time').value) return 'Choose start time 请选择开始时间';
+  if (!byId('endTime').value && !byId('time').classList.contains('invalid')) {
+    return 'Choose end time 请选择结束时间';
+  }
+  return 'Check date and time 请检查日期和时间';
 }
 
 function timeErrors() {
@@ -429,10 +427,11 @@ function error(id, message) {
   byId(id === 'time' ? 'startError' : id + 'Error').textContent = message;
 }
 
-function validateTime() {
+function validateTime(editedField) {
   const [time, end] = timeErrors();
-  error('time', time);
-  error('endTime', end);
+  // Leave untouched fields neutral while the user chooses the two times.
+  error('time', !editedField || editedField === 'time' || byId('time').value ? time : '');
+  error('endTime', !editedField || editedField === 'endTime' || byId('endTime').value ? end : '');
   return !time && !end;
 }
 
@@ -521,22 +520,13 @@ function render() {
       badge.classList.add('free');
     }
   }
-  byId('summary').textContent = selected.size
-    ? `Selected 已选 (${selected.size}) · ${[...selected].join(' · ')}` : '';
   byId('venueCount').hidden = !selected.size;
   byId('venueCount').textContent = selected.size;
   byId('venueNames').textContent = selected.size
     ? [...selected].join(' · ') : 'Choose venues 选择场地';
   byId('barTime').textContent = valid
     ? `${start.toLocaleDateString('en-MY', {day: 'numeric', month: 'short'})} · ${formatSlotTime(start)} – ${formatSlotTime(end)}`
-    : 'Check date and time 请检查日期和时间';
-  const range = byId('range');
-  range.replaceChildren();
-  if (valid) {
-    const hours = document.createElement('strong');
-    hours.textContent = `${formatSlotTime(start)} – ${formatSlotTime(end)}`;
-    range.append(start.toLocaleDateString('en-MY', {dateStyle: 'full'}), hours);
-  }
+    : timeHint();
   error('location', conflicts.length ? `Unavailable 不可用：${conflicts.join(', ')}. Change time or deselect. 请更改时间或取消选择。` : '');
   byId('removeConflicts').hidden = !conflicts.length;
   updateSubmitState();
@@ -716,7 +706,7 @@ async function sendRequest() {
 
 function bookingHint() {
   if (submitting) return 'Submitting… 提交中…';
-  if (timeErrors().some(Boolean)) return 'Check date and time 请检查日期和时间';
+  if (timeErrors().some(Boolean)) return timeHint();
   if (availability === 'loading') return 'Checking venues… 查询场地中…';
   if (availability !== 'ready') return 'Retry venue check 请重新查询场地';
   if (!selected.size) return 'Choose venues 请选择场地';
@@ -769,14 +759,6 @@ function initBookingBar() {
 function initBooking() {
   initBookingBar();
   const now = new Date();
-  const earliest = new Date(Math.ceil((+now + 3600000) / 1800000) * 1800000);
-  if (earliest.getHours() >= 23) {
-    earliest.setDate(earliest.getDate() + 1);
-    earliest.setHours(9, 0);
-  }
-  if (earliest.getHours() < 9) earliest.setHours(9, 0);
-  byId('time').value = earliest.toTimeString().slice(0, 5);
-  suggestEndTime();
   dateInput.min = byId('chartDate').min = localDateValue(now);
   for (const input of [dateInput, byId('chartDate')]) {
     input.addEventListener('change', () => chooseDay(input.value));
@@ -789,12 +771,9 @@ function initBooking() {
   });
   byId('prev').onclick = () => chooseDay(offsetDay(dateInput.value, -5));
   byId('next').onclick = () => chooseDay(offsetDay(dateInput.value, 5));
-  let endEdited = false;
   for (const id of ['time', 'endTime']) {
     byId(id).addEventListener('input', () => {
-      if (id === 'endTime') endEdited = true;
-      else if (!endEdited) suggestEndTime();
-      validateTime();
+      validateTime(id);
       render();
     });
   }
@@ -856,7 +835,9 @@ function initBooking() {
   review.oncancel = event => { if (submitting) event.preventDefault(); };
   byId('cancelBtn').onclick = () => review.close();
   byId('confirmBtn').onclick = sendRequest;
-  chooseDay(localDateValue(earliest));
+  // Default to tomorrow only when today's last start is less than an hour away.
+  const lastStart = new Date(dateInput.min + 'T' + byId('time').max);
+  chooseDay(+now + 3600000 > lastStart ? offsetDay(dateInput.min, 1) : dateInput.min);
 }
 
 if (form) initBooking();

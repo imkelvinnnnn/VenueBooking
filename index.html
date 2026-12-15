@@ -30,14 +30,15 @@
         <div class="control timed">
           <label for="time">Start time <span lang="zh-Hans">开始时间</span></label>
           <input type="time" id="time" min="09:00" max="22:30" required aria-describedby="startError">
+          <span class="time-prompt" aria-hidden="true">Select start time <span lang="zh-Hans">选择开始时间</span></span>
         </div>
         <div class="error" id="startError" role="alert"></div>
         <div class="control timed">
           <label for="endTime">End time <span lang="zh-Hans">结束时间</span></label>
           <input type="time" id="endTime" min="09:30" max="23:00" required aria-describedby="endTimeError">
+          <span class="time-prompt" aria-hidden="true">Select end time <span lang="zh-Hans">选择结束时间</span></span>
         </div>
         <div class="error" id="endTimeError" role="alert"></div>
-        <output id="range" for="availabilityDate time endTime"></output>
       </section>
 
       <section class="panel venues" id="venues" aria-labelledby="where">
@@ -66,7 +67,6 @@
         <button id="removeConflicts" type="button" hidden>Remove conflicting venues 移除冲突场地</button>
         <p id="empty" hidden>No matches 没有符合的场地</p>
         <button id="more" type="button" aria-controls="location" aria-expanded="false" hidden>Show more 查看更多</button>
-        <p id="summary" role="status"></p>
       </section>
 
       <section class="panel details" aria-labelledby="detailsTitle">
