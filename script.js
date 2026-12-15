@@ -308,10 +308,6 @@ let availability = 'loading';
 let pendingBooking;
 let submitting = false;
 
-function formatDuration(hours) {
-  return `${hours} ${hours === 1 ? 'hour' : 'hours'} · ${hours} 小时`;
-}
-
 function renderDetails(container, booking) {
   const start = new Date(booking.start);
   const end = new Date(+start + booking.duration * 3600000);
@@ -319,8 +315,8 @@ function renderDetails(container, booking) {
     ['Event 活动', booking.eventTitle],
     ['Venues 场地', booking.location],
     ['Date 日期', start.toLocaleDateString('en-MY', {dateStyle: 'full'})],
-    ['Time 时间', `${formatSlotTime(start)} – ${formatSlotTime(end)}`],
-    ['Duration 时长', formatDuration(booking.duration)],
+    ['Start time 开始时间', formatSlotTime(start)],
+    ['End time 结束时间', formatSlotTime(end)],
     ['Member code 会友编号', booking.memberCode],
     ['Name 姓名', booking.name],
     ['Email 电邮', booking.email],
@@ -394,20 +390,34 @@ function chooseDay(value) {
 function getWindow() {
   const value = dateInput.value + 'T' + byId('time').value;
   const start = new Date(value);
-  const duration = Number(byId('duration').value);
-  const end = new Date(+start + duration * 3600000);
+  const end = new Date(dateInput.value + 'T' + byId('endTime').value);
+  // The booking endpoint still accepts the length in hours.
+  const duration = (end - start) / 3600000;
   return {value, start, duration, end};
+}
+
+function suggestEndTime() {
+  const minutes = timeToMins(byId('time').value);
+  if (minutes === null || minutes > 22 * 60 + 30) return;
+  // Default to two hours, shortened in half-hour steps near closing.
+  const slots = Math.min(4, Math.floor((23 * 60 - minutes) / 30));
+  const end = minutes + slots * 30;
+  byId('endTime').value = [Math.floor(end / 60), end % 60]
+    .map(n => String(n).padStart(2, '0')).join(':');
 }
 
 function timeErrors() {
   const {start, duration, end} = getWindow();
   if (!Number.isFinite(+start)) return ['Choose a date and time. 请选择日期和时间。', ''];
   if (+start < Date.now() + 3600000) return ['Book at least one hour ahead. 请至少提前一小时预订。', ''];
-  if (start.getHours() < 9 || start.getHours() >= 23) return ['Choose a time from 9 am to before 11 pm. 开始时间须在早上9点至晚上11点前。', ''];
-  if (duration <= 0 || duration > 14 || duration % .5 !== 0)
-    return ['', 'Choose 0.5–14 hours in half-hour steps. 请选择半小时至14小时，以半小时为单位。'];
-  if (end.toDateString() !== start.toDateString() || end.getHours() * 60 + end.getMinutes() > 1380)
-    return ['', 'End by 11 pm. 请在晚上11点前结束。'];
+  if (start.getHours() < 9 || start.getHours() * 60 + start.getMinutes() > 1350)
+    return ['Start between 9 am and 10:30 pm. 请在上午9点至晚上10点半之间开始。', ''];
+  if (!Number.isFinite(+end)) return ['', 'Choose an end time. 请选择结束时间。'];
+  if (end <= start) return ['', 'End time must be after start time. 结束时间须晚于开始时间。'];
+  if (end.getHours() * 60 + end.getMinutes() > 1380)
+    return ['', 'End by 11 pm. 最迟须在晚上11点结束。'];
+  if (duration % .5 !== 0)
+    return ['', 'Book in 30-minute intervals from the start time. 预订时长须为30分钟的倍数。'];
   return ['', ''];
 }
 
@@ -419,10 +429,10 @@ function error(id, message) {
 }
 
 function validateTime() {
-  const [time, duration] = timeErrors();
+  const [time, end] = timeErrors();
   error('time', time);
-  error('duration', duration);
-  return !time && !duration;
+  error('endTime', end);
+  return !time && !end;
 }
 
 function busy(venue, start, end) {
@@ -500,9 +510,15 @@ function render() {
       badge.classList.add('free');
     }
   }
-  byId('summary').textContent = selected.size ? [...selected].join(' · ') : 'Choose venues 请选择场地';
-  byId('count').textContent = selected.size;
-  byId('range').textContent = valid ? `${formatSlotTime(start)} – ${formatSlotTime(end)}` : 'Check time 请检查时间';
+  byId('summary').textContent = selected.size
+    ? `Selected 已选 (${selected.size}) · ${[...selected].join(' · ')}` : '';
+  const range = byId('range');
+  range.replaceChildren();
+  if (valid) {
+    const hours = document.createElement('strong');
+    hours.textContent = `${formatSlotTime(start)} – ${formatSlotTime(end)}`;
+    range.append(start.toLocaleDateString('en-MY', {dateStyle: 'full'}), hours);
+  }
   error('location', conflicts.length ? `Unavailable 不可用：${conflicts.join(', ')}. Change time or deselect. 请更改时间或取消选择。` : '');
   byId('removeConflicts').hidden = !conflicts.length;
   renderChart();
@@ -522,11 +538,12 @@ function renderChart() {
     slots.push({start, end: new Date(+start + SLOT_MINUTES * 60000)});
   }
   const period = getWindow();
+  const valid = !timeErrors().some(Boolean);
   const headers = slots.map(s => `<th scope="col">${formatSlotTime(s.start)}</th>`);
   const rows = names.map(name => {
     const cells = slots.map(({start, end}) => {
       const taken = busy(name, start, end);
-      const marked = selected.has(name) && overlaps(start, end, period.start, period.end);
+      const marked = valid && selected.has(name) && overlaps(start, end, period.start, period.end);
       return `<td class="${taken ? 'busy' : 'free'}${marked ? ' requested' : ''}">${taken ? 'Busy 忙碌' : 'Free 可用'}</td>`;
     });
     return `<tr><th scope="row">${escapeHtml(name)}</th>${cells.join('')}</tr>`;
@@ -678,9 +695,6 @@ async function sendRequest() {
 }
 
 function initBooking() {
-  for (let i = 1; i <= 28; i++) {
-    byId('duration').add(new Option(formatDuration(i / 2), String(i / 2)));
-  }
   const now = new Date();
   const earliest = new Date(Math.ceil((+now + 3600000) / 1800000) * 1800000);
   if (earliest.getHours() >= 23) {
@@ -689,7 +703,7 @@ function initBooking() {
   }
   if (earliest.getHours() < 9) earliest.setHours(9, 0);
   byId('time').value = earliest.toTimeString().slice(0, 5);
-  byId('duration').value = String(Math.min(2, 23 - earliest.getHours() - earliest.getMinutes() / 60));
+  suggestEndTime();
   dateInput.min = byId('chartDate').min = localDateValue(now);
   for (const input of [dateInput, byId('chartDate')]) {
     input.addEventListener('change', () => chooseDay(input.value));
@@ -702,8 +716,11 @@ function initBooking() {
   });
   byId('prev').onclick = () => chooseDay(offsetDay(dateInput.value, -5));
   byId('next').onclick = () => chooseDay(offsetDay(dateInput.value, 5));
-  for (const id of ['time','duration']) {
+  let endEdited = false;
+  for (const id of ['time', 'endTime']) {
     byId(id).addEventListener('input', () => {
+      if (id === 'endTime') endEdited = true;
+      else if (!endEdited) suggestEndTime();
       validateTime();
       render();
     });

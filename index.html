@@ -30,14 +30,11 @@
         </div>
         <div class="error" id="startError" role="alert"></div>
         <div class="control timed">
-          <label for="duration">Duration <span lang="zh-Hans">时长</span></label>
-          <select id="duration" required aria-describedby="durationError"></select>
+          <label for="endTime">End time <span lang="zh-Hans">结束时间</span></label>
+          <input type="time" id="endTime" min="09:30" max="23:00" required aria-describedby="endTimeError">
         </div>
-        <div class="error" id="durationError" role="alert"></div>
-        <div class="selection" aria-live="polite">
-          <div><strong id="summary"></strong><div id="range"></div></div>
-          <span id="count" aria-hidden="true">0</span>
-        </div>
+        <div class="error" id="endTimeError" role="alert"></div>
+        <output id="range" for="availabilityDate time endTime"></output>
       </section>
 
       <section class="panel venues" aria-labelledby="where">
@@ -45,6 +42,7 @@
           <h2 id="where">Venues <span lang="zh-Hans">场地</span></h2>
           <button type="button" id="timetable">Timetable <span lang="zh-Hans">时间表</span></button>
         </div>
+        <p id="venueHint">Select one or more venues. <span lang="zh-Hans">场地可多选。</span></p>
         <label class="search">
           <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>
           <input id="search" type="search" placeholder="Search venues 搜索场地" aria-label="Search venues 搜索场地">
@@ -56,11 +54,12 @@
         </div>
         <div id="availabilityMessage" role="status"></div>
         <button type="button" id="retry" hidden>Retry 重试</button>
-        <div id="location" role="group" tabindex="-1" aria-labelledby="where" aria-describedby="locationError"></div>
+        <div id="location" role="group" tabindex="-1" aria-labelledby="where" aria-describedby="venueHint locationError"></div>
         <div class="error" id="locationError" role="alert"></div>
         <button id="removeConflicts" type="button" hidden>Remove conflicting venues 移除冲突场地</button>
         <p id="empty" hidden>No matches 没有符合的场地</p>
         <button id="more" type="button" aria-controls="location" aria-expanded="false" hidden>Show more 查看更多</button>
+        <p id="summary" role="status"></p>
       </section>
 
       <section class="panel details" aria-labelledby="detailsTitle">
