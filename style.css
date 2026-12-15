@@ -36,7 +36,7 @@ button:disabled { color: #746e85; cursor: default; }
 button:enabled:active { transform: translateY(1px); }
 :focus-visible, .choice:has(:focus-visible) { outline: 3px solid #4821bd; outline-offset: 3px; }
 input, textarea, select { accent-color: var(--accent); }
-input::placeholder, textarea::placeholder { color: #736e81; font-weight: 500; }
+input::placeholder, textarea::placeholder { color: #757282; font-weight: 400; opacity: 1; }
 form, .fields { display: grid; gap: 1.25rem; }
 .panel, dialog {
   background: #ffffff9c;
@@ -60,10 +60,11 @@ form, .fields { display: grid; gap: 1.25rem; }
 }
 #days button { padding: .8rem 0; color: var(--ink); font-weight: 600; }
 #days b { display: block; margin: .25rem auto; font: 600 1.45rem var(--heading); }
-.date-link { color: var(--muted); margin: .6rem 0; font-size: .94rem; }
+.date-link, .control label { color: #38266b; font-weight: 700; }
+.date-link { margin: .6rem 0; font-size: .94rem; }
 input[type=date] { min-height: 2.75rem; color: var(--accent); font-weight: 700; max-width: 100%; }
 .control { position: relative; padding: .6rem 1.1rem; }
-.control label { display: block; font-size: .92rem; color: var(--muted); cursor: pointer; }
+.control label { display: block; font-size: .92rem; cursor: pointer; }
 .control :is(input,textarea,select), .search input {
   display: block;
   width: 100%;
@@ -151,6 +152,63 @@ svg { width: 1.4rem; height: 1.4rem; stroke: currentColor; stroke-width: 2; fill
 .primary [lang] { letter-spacing: .04em; }
 .primary [aria-hidden] { font-size: 1.45rem; line-height: 1; }
 .primary:disabled { background: #645688; color: white; }
+html:has(#bookingForm) { scroll-padding-bottom: var(--bar-height, 6rem); }
+body:has(#bookingForm) { padding-bottom: calc(var(--bar-height, 6rem) + .75rem); }
+#bookingBar {
+  position: fixed;
+  z-index: 5;
+  inset: auto 0 0;
+  display: grid;
+  grid-template-columns: minmax(0, 72rem);
+  justify-content: center;
+  padding: .75rem clamp(.6rem, 2.4vw, 2rem) calc(.75rem + env(safe-area-inset-bottom));
+  background: #faf9fff5;
+  box-shadow: 0 -4px 20px #34216b0c;
+}
+/* Share one grid cell so switching at the bottom never changes scroll height. */
+#selectionSummary, #submitBtn {
+  grid-area: 1 / 1;
+  display: grid;
+  align-content: center;
+  justify-content: stretch;
+  gap: .25rem;
+  margin: 0;
+  padding: .65rem .75rem;
+  border-radius: .85rem;
+  text-align: center;
+}
+#bookingBar:not(.at-bottom) #submitBtn,
+#bookingBar.at-bottom #selectionSummary { visibility: hidden; }
+#selectionSummary {
+  background: var(--lavender);
+  color: #4820bf;
+  font: 600 1rem/1.35 var(--heading);
+}
+.venue-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .6rem;
+}
+#venueNames { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#venueCount {
+  flex: none;
+  background: var(--accent);
+  color: white;
+  padding: 0 .5rem;
+  border-radius: 2rem;
+}
+.bar-detail {
+  font: 600 .88rem/1.4 Manrope, "Microsoft YaHei", system-ui, sans-serif;
+  text-transform: none;
+  letter-spacing: normal;
+}
+#submitBtn:disabled {
+  background: #e6e3ee;
+  color: #5a546a;
+  box-shadow: none;
+}
+#submitBtn:disabled [aria-hidden] { visibility: hidden; }
 dialog { border: 0; color: inherit; background: #f8f7ff; width: min(95%, 39rem); max-height: 90dvh; }
 dialog::backdrop { background: #23194b70; }
 body:has(dialog[open]) { overflow: hidden; }
@@ -207,7 +265,7 @@ td.requested { box-shadow: inset 0 0 0 2px var(--accent); }
   .primary > :first-child { flex-basis: 100%; }
 }
 @media (hover: hover) {
-  .primary:hover { background: #4820bf; }
+  .primary:not(:disabled):hover { background: #4820bf; }
   .choice:has(:enabled):hover, #days button:enabled:hover, #filters button:hover { box-shadow: inset 0 0 0 2px #8d71ed; }
   button:not(.primary):enabled:hover { text-decoration: underline; }
 }

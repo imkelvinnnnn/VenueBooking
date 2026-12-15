@@ -1,18 +1,21 @@
 <!doctype html>
 <html lang="en">
+
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend+Deca:wght@500;600;700&family=Manrope:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Lexend+Deca:wght@500;600;700&family=Manrope:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="style.css">
   <script src="script.js" defer></script>
-  <title>Book a venue · 场地预订</title>
+  <title>GKGRACE Venue Booking · 场地预订</title>
 </head>
+
 <body>
   <main>
-    <h1>Book a venue <span lang="zh-Hans">场地预订</span></h1>
+    <h1>GKGRACE Venue Booking <span lang="zh-Hans">场地预订</span></h1>
     <form id="bookingForm" novalidate>
       <section class="panel schedule" aria-labelledby="when">
         <div class="heading">
@@ -37,14 +40,17 @@
         <output id="range" for="availabilityDate time endTime"></output>
       </section>
 
-      <section class="panel venues" aria-labelledby="where">
+      <section class="panel venues" id="venues" aria-labelledby="where">
         <div class="heading">
-          <h2 id="where">Venues <span lang="zh-Hans">场地</span></h2>
+          <h2 id="where" tabindex="-1">Venues <span lang="zh-Hans">场地</span></h2>
           <button type="button" id="timetable">Timetable <span lang="zh-Hans">时间表</span></button>
         </div>
         <p id="venueHint">Select one or more venues. <span lang="zh-Hans">场地可多选。</span></p>
         <label class="search">
-          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <circle cx="10" cy="10" r="7" />
+            <path d="M15 15l6 6" />
+          </svg>
           <input id="search" type="search" placeholder="Search venues 搜索场地" aria-label="Search venues 搜索场地">
         </label>
         <div id="filters" role="group" aria-label="Building 楼房">
@@ -54,7 +60,8 @@
         </div>
         <div id="availabilityMessage" role="status"></div>
         <button type="button" id="retry" hidden>Retry 重试</button>
-        <div id="location" role="group" tabindex="-1" aria-labelledby="where" aria-describedby="venueHint locationError"></div>
+        <div id="location" role="group" tabindex="-1" aria-labelledby="where"
+          aria-describedby="venueHint locationError"></div>
         <div class="error" id="locationError" role="alert"></div>
         <button id="removeConflicts" type="button" hidden>Remove conflicting venues 移除冲突场地</button>
         <p id="empty" hidden>No matches 没有符合的场地</p>
@@ -67,46 +74,63 @@
         <div class="fields">
           <div>
             <div class="control">
-              <label for="eventTitle">Event title <span lang="zh-Hans">活动名称</span></label>
-              <input id="eventTitle" type="text" maxlength="100" placeholder="Youth Fellowship" required aria-describedby="eventTitleError">
+              <label for="eventTitle">Event Title <span lang="zh-Hans">活动名称</span></label>
+              <input id="eventTitle" type="text" maxlength="100" placeholder="Youth Fellowship" required
+                aria-describedby="eventTitleError">
             </div>
             <div id="eventTitleError" class="error" role="alert"></div>
           </div>
           <div>
             <div class="control">
-              <label for="memberCode">Member code <span lang="zh-Hans">会友编号</span></label>
-              <input id="memberCode" type="text" maxlength="10" autocapitalize="characters" placeholder="M12345" required aria-describedby="memberCodeError">
+              <label for="memberCode">Member Code <span lang="zh-Hans">会员编号</span></label>
+              <input id="memberCode" type="text" maxlength="10" autocapitalize="characters" placeholder="M12345"
+                required aria-describedby="memberCodeError">
             </div>
             <div id="memberCodeError" class="error" role="alert"></div>
           </div>
           <div>
             <div class="control">
-              <label for="name">Full name <span lang="zh-Hans">姓名</span></label>
-              <input id="name" type="text" autocomplete="name" placeholder="Lee Mei Ling" required aria-describedby="nameError">
+              <label for="name">Full Name <span lang="zh-Hans">姓名</span></label>
+              <input id="name" type="text" autocomplete="name" placeholder="Lee Mei Ling" required
+                aria-describedby="nameError">
             </div>
             <div id="nameError" class="error" role="alert"></div>
           </div>
           <div>
             <div class="control">
               <label for="email">Email <span lang="zh-Hans">电邮</span></label>
-              <input id="email" type="email" autocomplete="email" placeholder="name@example.com" required aria-describedby="emailError">
+              <input id="email" type="email" autocomplete="email" placeholder="name@example.com" required
+                aria-describedby="emailError">
             </div>
             <div id="emailError" class="error" role="alert"></div>
           </div>
           <div>
             <div class="control">
               <label for="phone">Phone <span lang="zh-Hans">电话</span></label>
-              <input id="phone" type="tel" autocomplete="tel" placeholder="012 345 6789" required aria-describedby="phoneError">
+              <input id="phone" type="tel" autocomplete="tel" placeholder="012 345 6789" required
+                aria-describedby="phoneError">
             </div>
             <div id="phoneError" class="error" role="alert"></div>
           </div>
           <div class="control">
-            <label for="notes">Notes (optional) <span lang="zh-Hans">备注（选填）</span></label>
-            <textarea id="notes" rows="1" maxlength="2000" placeholder="Setup requests 场地布置需求"></textarea>
+            <label for="notes">Notes (optional) <span lang="zh-Hans">备注（如有）</span></label>
+            <textarea id="notes" rows="1" maxlength="2000" placeholder="Enter notes 输入备注"></textarea>
           </div>
         </div>
-        <button class="primary" id="submitBtn" type="submit"><span>Check availability &amp; book</span> <span lang="zh-Hans">查询空档并预订</span> <span aria-hidden="true">→</span></button>
       </section>
+      <div id="bookingBar">
+        <div id="selectionSummary" role="status">
+          <span class="venue-action">
+            <span id="venueCount" hidden></span>
+            <span id="venueNames">Choose Venues 选择场地</span>
+          </span>
+          <span class="bar-detail" id="barTime"></span>
+        </div>
+        <button class="primary" id="submitBtn" type="submit" disabled>
+          <span>Submit Booking <span lang="zh-Hans">提交预订</span> <span aria-hidden="true">→</span></span>
+          <span class="bar-detail" id="submitHint"></span>
+        </button>
+      </div>
     </form>
   </main>
 
@@ -116,23 +140,25 @@
       <button type="button" class="arrow" id="closeTable" aria-label="Close 关闭">×</button>
     </div>
     <div class="tools">
-      <label>Booking date 预订日期 <input type="date" id="chartDate"></label>
+      <label>Booking Date 预订日期 <input type="date" id="chartDate"></label>
       <label><input type="checkbox" id="showSelectedVenues"> Selected only 只看已选</label>
       <button type="button" id="refreshAvailability">Refresh 刷新</button>
     </div>
     <p id="chartStatus" role="status"></p>
-    <div class="scroll" role="region" tabindex="0" aria-label="Venue availability 场地使用情况">
+    <div class="scroll" role="region" tabindex="0" aria-label="Venue Availability 场地使用情况">
       <table id="availabilityChart"></table>
     </div>
   </dialog>
 
   <dialog id="confirmModal" aria-labelledby="modalTitle">
-    <h2 id="modalTitle">Review booking 核对预订</h2>
+    <h2 id="modalTitle">Review Booking 核对预订</h2>
     <dl id="confirmDetails"></dl>
     <p>Requests require approval. 申请须经审核。</p>
     <p id="confirmError" class="error" role="alert"></p>
-    <button type="button" id="confirmBtn" class="primary"><span>Submit request</span> <span lang="zh-Hans">提交申请</span> <span aria-hidden="true">→</span></button>
+    <button type="button" id="confirmBtn" class="primary"><span>Submit Request</span> <span lang="zh-Hans">提交申请</span>
+      <span aria-hidden="true">→</span></button>
     <button type="button" id="cancelBtn">Go back 返回修改</button>
   </dialog>
 </body>
+
 </html>

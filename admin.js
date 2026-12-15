@@ -55,17 +55,22 @@ const localDateTime = date =>
     date.getTimezoneOffset() * 60000
   ).toISOString().slice(0, 16);
 
-const formatDate = date =>
-  date
-    ? date.toLocaleString('en-MY', {
-      weekday: 'short',
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit'
-    })
-    : 'Not specified';
+const bookingDay = new Intl.DateTimeFormat('en-MY', {
+  weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'
+});
+const bookingTime = new Intl.DateTimeFormat('en-MY', {
+  hour: 'numeric', minute: '2-digit'
+});
+
+function scheduleCell({ start, end }) {
+  if (!start) return 'Not specified';
+  let time = bookingTime.format(start);
+  if (end) {
+    const day = localDate(start) === localDate(end) ? '' : bookingDay.format(end) + ' ';
+    time += ' – ' + day + bookingTime.format(end);
+  }
+  return `<strong>${bookingDay.format(start)}</strong><small>${time}</small>`;
+}
 
 const slotTime = date =>
   date.toLocaleTimeString('en-MY', {
@@ -282,11 +287,29 @@ function showLogin(message = '') {
 }
 
 function showDashboard() {
+  allBookings = [];
+  resetBookingFilters();
   el('loginView').hidden = true;
   el('dashboard').hidden = false;
   el('logoutBtn').hidden = false;
   el('navLinks').hidden = false;
+  updateCurrentSection();
 }
+
+const sectionLinks = [...el('navLinks').querySelectorAll('a')];
+function updateCurrentSection() {
+  if (el('dashboard').hidden) return;
+  const atEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
+  const current = atEnd ? sectionLinks.at(-1) : sectionLinks.findLast(link =>
+    document.querySelector(link.hash).getBoundingClientRect().top <= window.innerHeight * .3
+  ) || sectionLinks[0];
+  for (const link of sectionLinks) {
+    if (link === current) link.setAttribute('aria-current', 'location');
+    else link.removeAttribute('aria-current');
+  }
+}
+window.addEventListener('scroll', updateCurrentSection, { passive: true });
+window.addEventListener('resize', updateCurrentSection);
 
 el('loginForm').addEventListener(
   'submit',
@@ -446,34 +469,15 @@ async function loadVenues() {
       );
     }
 
-    // Keep these as single-selection dropdowns.
-    const selectors = [
-      ['filterVenue', 'All venues'],
-      ['blockVenue', 'All venues']
-    ];
-
-    for (const [id, placeholder] of selectors) {
-      const select = el(id);
-
-      if (!select) continue;
-
-      const previousValue = select.value;
-
-      select.innerHTML =
-        `<option value="">
-          ${htmlEscape(placeholder)}
-        </option>` +
-
-        venues.map(venue => `
-          <option value="${htmlEscape(venue)}">
-            ${htmlEscape(venue)}
-          </option>
-        `).join('');
-
-      if (venues.includes(previousValue)) {
-        select.value = previousValue;
-      }
-    }
+    // Blocks still target one venue or all venues.
+    const blockVenue = el('blockVenue');
+    const previous = blockVenue.value;
+    blockVenue.replaceChildren(
+      new Option('All venues', ''),
+      ...venues.map(name => new Option(name, name))
+    );
+    if (venues.includes(previous)) blockVenue.value = previous;
+    refreshVenueFilter();
 
     // Multiple venue checkbox selectors.
     for (const id of [
@@ -531,14 +535,11 @@ async function loadBookings() {
   allBookings = (data.bookings || [])
     .map(normalizeBooking);
 
+  refreshVenueFilter();
   renderRows();
   renderAvailabilityChart();
 
-  setText(
-    'adminMessage',
-    `Loaded ${allBookings.length} bookings. Choose filters to narrow the list.`,
-    'ready'
-  );
+  setText('adminMessage', '');
 }
 
 async function loadBlocks() {
@@ -639,12 +640,99 @@ el('adminAvailabilityRefresh')
    Booking filters
 ========================================== */
 
+function refreshVenueFilter() {
+  // Bookings and the venue directory load independently. Include older rooms too.
+  const options = [...new Set([...venues, ...allBookings.flatMap(b => splitVenues(b.venue))])];
+  populateVenuePicker('filterVenue', options);
+  searchVenues();
+  updateVenueSummary();
+}
+
+function searchVenues() {
+  const query = lower(val('venueSearch'));
+  const options = el('filterVenue').querySelectorAll('.venue-choice');
+  let matches = 0;
+  for (const option of options) {
+    option.hidden = !lower(option.textContent).includes(query);
+    if (!option.hidden) matches++;
+  }
+  el('noVenueMatches').hidden = !options.length || matches > 0;
+}
+
+function toggleVenueMenu(open) {
+  el('venueMenu').hidden = !open;
+  el('venueToggle').setAttribute('aria-expanded', String(open));
+  if (open) {
+    el('venueSearch').value = '';
+    searchVenues();
+    el('filterVenue').scrollTop = 0;
+    el('venueSearch').focus({ preventScroll: true });
+    el('venueMenu').scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  }
+}
+
+function updateVenueSummary() {
+  const selected = [...el('filterVenue').querySelectorAll('input:checked')];
+  setText('venueSummary', selected.length === 0 ? 'All venues'
+    : selected.length === 1 ? selected[0].value : `${selected.length} selected`);
+  el('clearVenues').disabled = !selected.length;
+  el('venueChips').replaceChildren(...selected.map((checkbox, index) => {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.textContent = checkbox.value + ' ×';
+    chip.setAttribute('aria-label', 'Remove ' + checkbox.value);
+    chip.addEventListener('click', () => {
+      checkbox.checked = false;
+      updateVenueSummary();
+      renderRows();
+      const chips = el('venueChips').children;
+      (chips[index] || chips[index - 1] || el('venueToggle')).focus();
+    });
+    return chip;
+  }));
+}
+
+function clearVenueFilter() {
+  for (const input of el('filterVenue').querySelectorAll('input:checked')) input.checked = false;
+  el('venueSearch').value = '';
+  searchVenues();
+  updateVenueSummary();
+}
+
+el('venueToggle').addEventListener('click', () => toggleVenueMenu(el('venueMenu').hidden));
+el('venueSearch').addEventListener('input', searchVenues);
+el('filterVenue').addEventListener('change', () => {
+  updateVenueSummary();
+  renderRows();
+});
+el('clearVenues').addEventListener('click', () => {
+  clearVenueFilter();
+  renderRows();
+  el('venueSearch').focus();
+});
+function closeVenueMenu() {
+  toggleVenueMenu(false);
+  el('venueToggle').focus();
+}
+el('closeVenues').addEventListener('click', closeVenueMenu);
+document.querySelector('.venue-filter').addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !el('venueMenu').hidden) {
+    e.preventDefault();
+    closeVenueMenu();
+  }
+});
+for (const event of ['click', 'focusin']) {
+  document.addEventListener(event, e => {
+    if (!el('venueMenu').hidden && !e.target.closest('.venue-filter')) toggleVenueMenu(false);
+  });
+}
+
 function getFilters() {
   return {
     time: val('filterFuture'),
     bookingType: val('filterBookingType'),
     status: val('filterStatus'),
-    venue: val('filterVenue'),
+    venues: new Set(selectedVenues('filterVenue')),
     from: val('filterFromDate'),
     to: val('filterToDate'),
     search: lower(val('filterSearch'))
@@ -682,11 +770,7 @@ function applyFilters(bookings) {
       return false;
     }
 
-    // Match ANY venue inside a booking.
-    if (
-      f.venue &&
-      !venueMatches(b.venue, f.venue)
-    ) {
+    if (f.venues.size && !splitVenues(b.venue).some(v => f.venues.has(v))) {
       return false;
     }
 
@@ -737,6 +821,7 @@ function sortedBookings(items) {
 }
 
 function updateCounts(bookings) {
+  setText('resultCount', `Showing ${bookings.length} of ${allBookings.length} bookings`);
   setText('totalCount', bookings.length);
 
   setText(
@@ -776,6 +861,11 @@ function renderRows() {
       '.data-table th[data-sort]'
     )
   ) {
+    if (th.dataset.sort === sortState.col) {
+      th.setAttribute('aria-sort', sortState.dir === 'asc' ? 'ascending' : 'descending');
+    } else {
+      th.removeAttribute('aria-sort');
+    }
     th.querySelector('.sort-icon').textContent =
       th.dataset.sort === sortState.col
         ? (sortState.dir === 'asc' ? '↑' : '↓')
@@ -805,11 +895,9 @@ function renderRows() {
       const displayName =
         b.name || 'Not provided';
 
-      const wa = buildWhatsAppUrl(b);
-
       const action = b.status === 'approved'
         ? (
-          wa
+          normalizeWhatsAppPhone(b.phone)
             ? `
               <button
                 type="button"
@@ -877,20 +965,11 @@ function renderRows() {
           </td>
 
           <td>
-            ${htmlEscape(b.venue)}
+            ${splitVenues(b.venue).map(v => `<div>${htmlEscape(v)}</div>`).join('')}
           </td>
 
           <td>
-            <strong>
-              ${htmlEscape(formatDate(b.start))}
-            </strong>
-
-            <small>
-              ${b.end
-          ? 'To ' + htmlEscape(formatDate(b.end))
-          : ''
-        }
-            </small>
+            ${scheduleCell(b)}
           </td>
 
           <td>
@@ -906,17 +985,11 @@ function renderRows() {
                 class="btn-small approve"
                 data-action="approve"
                 data-id="${htmlEscape(b.id)}"
-                ${!pending || busy ? 'disabled' : ''}>
+                ${!pending ? 'hidden' : busy ? 'disabled' : ''}>
                 Approve
               </button>
 
-              <button
-                class="btn-small reject"
-                data-action="reject"
-                data-id="${htmlEscape(b.id)}"
-                ${rejected || busy ? 'disabled' : ''}>
-                Reject
-              </button>
+              ${action}
 
               <button
                 class="btn-small"
@@ -926,7 +999,13 @@ function renderRows() {
                 Edit
               </button>
 
-              ${action}
+              <button
+                class="btn-small reject"
+                data-action="reject"
+                data-id="${htmlEscape(b.id)}"
+                ${rejected ? 'hidden' : busy ? 'disabled' : ''}>
+                Reject
+              </button>
 
             </div>
           </td>
@@ -941,7 +1020,6 @@ for (const id of [
   'filterFuture',
   'filterBookingType',
   'filterStatus',
-  'filterVenue',
   'filterFromDate',
   'filterToDate'
 ]) {
@@ -951,11 +1029,11 @@ for (const id of [
 el('filterSearch')
   .addEventListener('input', renderRows);
 
-el('resetFilters').addEventListener('click', () => {
+function resetBookingFilters() {
   for (const id of [
     'filterSearch',
     'filterStatus',
-    'filterVenue',
+    'filterBookingType',
     'filterFromDate',
     'filterToDate'
   ]) {
@@ -963,12 +1041,12 @@ el('resetFilters').addEventListener('click', () => {
   }
 
   el('filterFuture').value = 'future';
-
-  el('filterBookingType').value =
-    'normalbooking';
-
+  toggleVenueMenu(false);
+  clearVenueFilter();
   renderRows();
-});
+}
+
+el('resetFilters').addEventListener('click', resetBookingFilters);
 
 for (
   const th of document.querySelectorAll(

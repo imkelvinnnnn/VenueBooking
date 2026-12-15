@@ -4,12 +4,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#f7f8fa">
-  <title>Venue Desk | Admin</title>
+  <meta name="theme-color" content="#f6f5fe">
+  <title>GKGRACE Venue Booking | Admin</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Lexend+Deca:wght@500;600;700&family=Manrope:wght@400;500;600;700&display=swap"
     rel="stylesheet">
   <link rel="stylesheet" href="admin.css">
   <script src="exceljs.min.js" defer></script>
@@ -17,22 +17,26 @@
   <script src="weekly-export.js" defer></script>
 </head>
 
-<body>
+<body id="top">
   <header class="topbar">
     <div class="container topbar-content">
-      <a class="brand" href="#top"><span class="logo" aria-hidden="true">V</span><span>Venue Desk<small>Church
-            administration</small></span></a>
+      <a class="brand" href="#top">
+        <span class="logo"><svg aria-hidden="true" viewBox="0 0 24 24">
+          <rect x="3" y="5" width="18" height="16" rx="4"/><path d="M7 3v4m10-4v4M3 10h18M8.5 15l2.5 2.5 4.5-4.5"/>
+        </svg></span>
+        <span>GKGRACE<small>Venue administration</small></span>
+      </a>
       <nav id="navLinks" class="nav-links" aria-label="Admin sections" hidden>
         <a href="#bookings">Bookings</a><a href="#availability">Availability</a><a href="#management">Management</a>
       </nav>
-      <div class="topbar-right"><a class="quiet-link" href="index.html" target="_blank" rel="noopener">Public booking
-          form ↗</a><button type="button" class="btn btn-text" id="logoutBtn" hidden>Log out</button></div>
+      <div class="topbar-right"><a class="quiet-link" href="index.html" target="_blank" rel="noopener">Booking form ↗</a>
+        <button type="button" class="btn btn-secondary" id="logoutBtn" hidden>Log out</button></div>
     </div>
   </header>
-  <div class="container" id="top">
+  <main class="container">
     <section class="login-card" id="loginView" aria-labelledby="loginTitle">
       <div class="eyebrow">ADMIN ACCESS</div>
-      <h1 id="loginTitle">Sign in to Venue Desk</h1>
+      <h1 id="loginTitle">Sign in to Venue Booking</h1>
       <p class="muted">Manage venue requests, recurring bookings and availability.</p>
       <form id="loginForm" autocomplete="on">
         <label for="loginUsername">Username</label>
@@ -44,46 +48,40 @@
       </form>
     </section>
     <div id="dashboard" hidden>
-      <div class="hero">
-        <div>
-          <div class="eyebrow">ADMIN WORKSPACE</div>
-          <h1>Venue management</h1>
-          <p class="muted">Review bookings, check venue availability and manage repeating reservations.</p>
-        </div><span class="hero-tag">Booking administration</span>
-      </div>
-      <section class="stats" aria-label="Booking statistics">
-        <article class="stat"><span>Total shown</span><strong id="totalCount">0</strong><small>Matches current
-            filters</small></article>
-        <article class="stat"><span>Pending</span><strong id="pendingCount">0</strong><small>Needs review</small>
-        </article>
-        <article class="stat"><span>Approved</span><strong id="approvedCount">0</strong><small>Confirmed
-            reservations</small></article>
-        <article class="stat"><span>Rejected</span><strong id="rejectedCount">0</strong><small>Declined requests</small>
-        </article>
-      </section>
-      <section class="panel" id="bookings">
+      <section id="bookings" aria-labelledby="bookingsTitle">
         <div class="panel-header">
-          <div><span class="eyebrow">REQUESTS</span>
-            <h2>Bookings</h2>
-            <p class="muted">Manage requests or filter out recurring reservations.</p>
-          </div>
+          <h1 id="bookingsTitle">Bookings</h1>
           <div class="header-actions">
-
-            <button class="btn btn-secondary" type="button" id="jumpAddBooking">
-              + Add booking
-            </button>
-
             <button type="button" class="btn btn-secondary" id="adminRefresh">
-              ↻ Refresh
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg> Refresh
             </button>
-
-            <button type="button" class="btn btn-primary" id="exportWeeklyBtn">
-              Export Weekly Excel
+            <button type="button" class="btn btn-secondary" id="exportWeeklyBtn">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg> Export weekly Excel
             </button>
-
+            <button class="btn btn-primary" type="button" id="jumpAddBooking">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg> Add booking
+            </button>
           </div>
         </div>
-        <div id="weeklyExportPanel" class="occurrence-preview" style="margin-bottom: 16px; padding: 20px;" hidden>
+        <div class="stats" role="group" aria-label="Bookings matching the current filters">
+          <div class="stat">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15h2m4 0h2"/></svg>
+            <span>Total shown</span><strong id="totalCount">0</strong>
+          </div>
+          <div class="stat pending">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            <span>Pending</span><strong id="pendingCount">0</strong>
+          </div>
+          <div class="stat approved">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
+            <span>Approved</span><strong id="approvedCount">0</strong>
+          </div>
+          <div class="stat rejected">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6m0-6-6 6"/></svg>
+            <span>Rejected</span><strong id="rejectedCount">0</strong>
+          </div>
+        </div>
+        <div id="weeklyExportPanel" class="panel" hidden>
 
           <h2>Export weekly booking record</h2>
 
@@ -105,7 +103,7 @@
             </div>
 
             <div class="field">
-              <label>Export period</label>
+              <label for="exportWeekRange">Export period</label>
 
               <input type="text" id="exportWeekRange" readonly>
             </div>
@@ -135,52 +133,71 @@
           </p>
 
         </div>
-        <div class="filters" role="group" aria-label="Booking filters">
-          <div class="field search-field"><label for="filterSearch">Search</label><input type="search" id="filterSearch"
-              placeholder="Name, reference, event…"></div>
-          <div class="field"><label for="filterFuture">Time window</label><select id="filterFuture">
-              <option value="future">Upcoming</option>
-              <option value="all">All dates</option>
-              <option value="past">Past</option>
-            </select></div>
-          <div class="field"><label for="filterBookingType">Booking type</label><select id="filterBookingType">
-              <option value="">All bookings</option>
-              <option value="normalbooking" selected>Normal bookings</option>
-              <option value="recurringbooking">Recurring bookings</option>
-            </select></div>
-          <div class="field"><label for="filterStatus">Status</label><select id="filterStatus">
-              <option value="">All statuses</option>
-              <option value="pending">Pending</option>
-              <option value="approved">Approved</option>
-              <option value="rejected">Rejected</option>
-            </select></div>
-          <div class="field"><label for="filterVenue">Venue</label><select id="filterVenue">
-              <option value="">All venues</option>
-            </select></div>
-          <div class="field"><label for="filterFromDate">From date</label><input type="date" id="filterFromDate"></div>
-          <div class="field"><label for="filterToDate">To date</label><input type="date" id="filterToDate"></div>
-          <button class="btn btn-text" type="button" id="resetFilters">Clear filters</button>
-        </div>
-        <p id="adminMessage" class="message" role="status" aria-live="polite"></p>
-        <div class="table-scroller" tabindex="0">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th data-sort="ref" tabindex="0">Reference <span class="sort-icon">↕</span></th>
-                <th data-sort="title" tabindex="0">Event <span class="sort-icon">↕</span></th>
-                <th data-sort="name" tabindex="0">Requester <span class="sort-icon">↕</span></th>
-                <th data-sort="venue" tabindex="0">Venue <span class="sort-icon">↕</span></th>
-                <th data-sort="start" tabindex="0">Schedule <span class="sort-icon">↕</span></th>
-                <th data-sort="status" tabindex="0">Status <span class="sort-icon">↕</span></th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody id="adminBookingRows">
-              <tr>
-                <td colspan="7" class="empty">Sign in to view bookings.</td>
-              </tr>
-            </tbody>
-          </table>
+        <div class="panel booking-list">
+          <div class="filters" role="group" aria-label="Booking filters">
+            <div class="field search-field"><label for="filterSearch">Search</label><input type="search" id="filterSearch"
+                placeholder="Name, reference, event…"></div>
+            <div class="field"><label for="filterFuture">Time window</label><select id="filterFuture">
+                <option value="future">Upcoming</option>
+                <option value="all">All dates</option>
+                <option value="past">Past</option>
+              </select></div>
+            <div class="field"><label for="filterBookingType">Booking type</label><select id="filterBookingType">
+                <option value="" selected>All bookings</option>
+                <option value="normalbooking">Normal bookings</option>
+                <option value="recurringbooking">Recurring bookings</option>
+              </select></div>
+            <div class="field"><label for="filterStatus">Status</label><select id="filterStatus">
+                <option value="">All statuses</option>
+                <option value="pending">Pending</option>
+                <option value="approved">Approved</option>
+                <option value="rejected">Rejected</option>
+              </select></div>
+            <div class="field venue-filter">
+              <label for="venueToggle">Venues</label>
+              <button id="venueToggle" type="button" aria-expanded="false" aria-controls="venueMenu">
+                <span id="venueSummary">All venues</span>
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+              </button>
+              <div id="venueMenu" hidden>
+                <input type="search" id="venueSearch" aria-label="Search venues" placeholder="Search venues…">
+                <div class="venue-picker" id="filterVenue" role="group" aria-label="Match any selected venue"></div>
+                <p id="noVenueMatches" class="muted" hidden>No matching venues.</p>
+                <div class="venue-footer">
+                  <button class="btn btn-text" type="button" id="clearVenues">Clear venues</button>
+                  <button class="btn btn-primary" type="button" id="closeVenues">Done</button>
+                </div>
+              </div>
+            </div>
+            <div class="field"><label for="filterFromDate">From date</label><input type="date" id="filterFromDate"></div>
+            <div class="field"><label for="filterToDate">To date</label><input type="date" id="filterToDate"></div>
+          </div>
+          <div class="filter-summary">
+            <span id="resultCount" role="status"></span>
+            <div id="venueChips"></div>
+            <button class="btn btn-text" type="button" id="resetFilters">Clear filters</button>
+          </div>
+          <p id="adminMessage" class="message" role="status" aria-live="polite"></p>
+          <div class="table-scroller" tabindex="0" role="region" aria-label="Booking results">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th data-sort="ref" tabindex="0">Reference <span class="sort-icon">↕</span></th>
+                  <th data-sort="title" tabindex="0">Event <span class="sort-icon">↕</span></th>
+                  <th data-sort="name" tabindex="0">Requester <span class="sort-icon">↕</span></th>
+                  <th data-sort="venue" tabindex="0">Venue <span class="sort-icon">↕</span></th>
+                  <th data-sort="start" tabindex="0">Schedule <span class="sort-icon">↕</span></th>
+                  <th data-sort="status" tabindex="0">Status <span class="sort-icon">↕</span></th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="adminBookingRows">
+                <tr>
+                  <td colspan="7" class="empty">Sign in to view bookings.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </section>
       <section class="panel" id="availability">
@@ -366,9 +383,9 @@
           </div>
         </div>
       </section>
-      <footer class="footer">Venue Desk · Booking administration</footer>
+      <footer class="footer">GKGRACE · Venue administration</footer>
     </div>
-  </div>
+  </main>
   <div class="modal-overlay" id="editModal" hidden role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
     <div class="modal">
       <div class="modal-head">

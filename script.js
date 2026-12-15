@@ -307,6 +307,7 @@ let requestId = 0;
 let availability = 'loading';
 let pendingBooking;
 let submitting = false;
+let timeExpiry;
 
 function renderDetails(container, booking) {
   const start = new Date(booking.start);
@@ -488,6 +489,16 @@ function filterPicker() {
 function render() {
   const {start, end} = getWindow();
   const valid = !timeErrors().some(Boolean);
+  // A selected start can fall inside the one-hour cutoff while the form sits open.
+  clearTimeout(timeExpiry);
+  if (valid) {
+    const untilExpiry = start - Date.now() - 3600000 + 1;
+    // Cap long delays to stay within the browser's timer limit.
+    timeExpiry = setTimeout(() => {
+      validateTime();
+      render();
+    }, Math.min(untilExpiry, 24 * 3600000));
+  }
   const conflicts = [];
   for (const row of picker.children) {
     const input = row.querySelector('input');
@@ -512,6 +523,13 @@ function render() {
   }
   byId('summary').textContent = selected.size
     ? `Selected 已选 (${selected.size}) · ${[...selected].join(' · ')}` : '';
+  byId('venueCount').hidden = !selected.size;
+  byId('venueCount').textContent = selected.size;
+  byId('venueNames').textContent = selected.size
+    ? [...selected].join(' · ') : 'Choose venues 选择场地';
+  byId('barTime').textContent = valid
+    ? `${start.toLocaleDateString('en-MY', {day: 'numeric', month: 'short'})} · ${formatSlotTime(start)} – ${formatSlotTime(end)}`
+    : 'Check date and time 请检查日期和时间';
   const range = byId('range');
   range.replaceChildren();
   if (valid) {
@@ -521,6 +539,7 @@ function render() {
   }
   error('location', conflicts.length ? `Unavailable 不可用：${conflicts.join(', ')}. Change time or deselect. 请更改时间或取消选择。` : '');
   byId('removeConflicts').hidden = !conflicts.length;
+  updateSubmitState();
   renderChart();
 }
 
@@ -620,7 +639,7 @@ function validateBooking() {
 
 function openReview(event) {
   event.preventDefault();
-  if (submitting || review.open) return;
+  if (submitting || review.open || byId('submitBtn').disabled) return;
   render();
   if (!validateBooking()) return;
   if (availability !== 'ready') {
@@ -689,12 +708,66 @@ async function sendRequest() {
     byId('confirmError').textContent = 'Could not verify submission. Check with the office before retrying. 无法确认申请结果，请先联系办公室。';
   } finally {
     submitting = false;
+    updateSubmitState();
     button.innerHTML = original;
     byId('cancelBtn').disabled = button.disabled = false;
   }
 }
 
+function bookingHint() {
+  if (submitting) return 'Submitting… 提交中…';
+  if (timeErrors().some(Boolean)) return 'Check date and time 请检查日期和时间';
+  if (availability === 'loading') return 'Checking venues… 查询场地中…';
+  if (availability !== 'ready') return 'Retry venue check 请重新查询场地';
+  if (!selected.size) return 'Choose venues 请选择场地';
+  if (picker.classList.contains('invalid')) return 'Resolve conflicts 请处理场地冲突';
+  if (Object.entries(validators).some(([id, check]) => check(byId(id).value.trim()))) {
+    return 'Complete details 请填妥资料';
+  }
+  return '';
+}
+
+function updateSubmitState() {
+  const hint = bookingHint();
+  byId('submitBtn').disabled = Boolean(hint) || !byId('bookingBar').classList.contains('at-bottom');
+  byId('submitHint').textContent = hint || 'Review before sending 提交前核对';
+}
+
+function initBookingBar() {
+  const bar = byId('bookingBar');
+  const page = document.documentElement;
+
+  function updateAction() {
+    const remaining = page.scrollHeight - page.clientHeight - window.scrollY;
+    const atBottom = remaining <= 12;
+    if (bar.classList.contains('at-bottom') === atBottom) return;
+    bar.classList.toggle('at-bottom', atBottom);
+    updateSubmitState();
+  }
+
+  // Account for wrapped labels, device safe areas and changes to the venue list.
+  const observer = new ResizeObserver(() => {
+    page.style.setProperty('--bar-height', bar.offsetHeight + 'px');
+    updateAction();
+  });
+  observer.observe(bar);
+  observer.observe(form);
+  window.addEventListener('scroll', updateAction, {passive: true});
+  window.addEventListener('resize', updateAction);
+  form.addEventListener('input', updateSubmitState);
+  window.addEventListener('pageshow', updateSubmitState);
+  // A fixed button doesn't scroll the final field into view when reached by Tab.
+  byId('notes').addEventListener('keydown', event => {
+    if (event.key === 'Tab' && !event.shiftKey) {
+      window.scrollTo(0, page.scrollHeight);
+      updateAction();
+    }
+  });
+  updateAction();
+}
+
 function initBooking() {
+  initBookingBar();
   const now = new Date();
   const earliest = new Date(Math.ceil((+now + 3600000) / 1800000) * 1800000);
   if (earliest.getHours() >= 23) {
