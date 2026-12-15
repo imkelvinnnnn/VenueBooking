@@ -1,21 +1,10 @@
-/* Church Venue Booking — Multi-Venue Support */
+/* Church venue booking */
 
 const API_URL = 'https://script.google.com/macros/s/AKfycby12gKfymyAJPgXuZA6Z--R1SdZxAOlhZzOsAowZdLuQGfRU1RFhwJP83E2ZUqrqmVmxg/exec';
 
 const CHART_START_HOUR = 9;
 const CHART_END_HOUR = 22;
 const SLOT_MINUTES = 60;
-
-let currentVenues = [];
-let currentBookings = [];
-
-let venueBlocks = JSON.parse(
-  localStorage.getItem('adminBlockedRules') || '[]'
-).filter(r => r.type === 'specific' || r.type === 'weekly');
-
-/* ==========================================
-   Multiple venue helpers
-========================================== */
 
 function splitVenues(value) {
   return [...new Set(
@@ -32,80 +21,6 @@ function venueMatches(location, venue) {
   );
 }
 
-function selectedVenues(id) {
-  return Array.from(
-    document.getElementById(id)
-      .querySelectorAll('input[type="checkbox"]:checked'),
-    input => input.value
-  );
-}
-
-function populateVenuePicker(
-  id,
-  list,
-  selected = selectedVenues(id)
-) {
-  const picker = document.getElementById(id);
-  const previous = new Set(selected);
-
-  const options = [...new Set([
-    ...list,
-    ...selected
-  ])];
-
-  picker.replaceChildren();
-
-  for (const venue of options) {
-    const label = document.createElement('label');
-    label.className = 'venue-choice';
-
-    const checkbox = document.createElement('input');
-
-    checkbox.type = 'checkbox';
-    checkbox.value = venue;
-    checkbox.checked = previous.has(venue);
-
-    const text = document.createElement('span');
-
-    text.textContent = venue +
-      (list.includes(venue)
-        ? ''
-        : ' (not in current venue list)');
-
-    label.append(checkbox, text);
-    picker.append(label);
-  }
-
-  if (!options.length) {
-    picker.textContent = 'No venues available.';
-  }
-}
-
-/* ==========================================
-   Venue blocks
-========================================== */
-
-async function loadVenueBlocks() {
-  try {
-    const res = await fetch(
-      API_URL + '?action=getVenueBlocks'
-    );
-
-    const server = await res.json();
-
-    if (Array.isArray(server)) {
-      venueBlocks = server.filter(
-        r => r.type === 'specific' ||
-          r.type === 'weekly'
-      );
-    }
-  } catch {
-    console.warn(
-      'Could not fetch venue blocks — using local cache.'
-    );
-  }
-}
-
 function timeToMins(t) {
   if (!t) return null;
 
@@ -114,68 +29,6 @@ function timeToMins(t) {
   return isNaN(parts[0])
     ? null
     : parts[0] * 60 + (parts[1] || 0);
-}
-
-function venueKey(v) {
-  return String(v || '').trim();
-}
-
-function isBlockedSlot(dateValue, hour, vkey) {
-  const slotStart = hour * 60;
-  const slotEnd = slotStart + 60;
-
-  for (const rule of venueBlocks) {
-
-    const venueMatch =
-      !rule.venue ||
-      venueMatches(rule.venue, vkey);
-
-    if (!venueMatch) continue;
-
-    let dateMatch = false;
-
-    if (rule.type === 'specific') {
-      dateMatch = rule.date === dateValue;
-
-    } else if (rule.type === 'weekly') {
-      const dow = new Date(
-        `${dateValue}T00:00:00`
-      ).getDay();
-
-      dateMatch =
-        dow === parseInt(rule.weekday) &&
-        (!rule.fromDate ||
-          dateValue >= rule.fromDate) &&
-        (!rule.untilDate ||
-          dateValue <= rule.untilDate);
-    }
-
-    if (!dateMatch) continue;
-
-    const hasTime =
-      rule.startTime &&
-      rule.startTime.trim() &&
-      rule.endTime &&
-      rule.endTime.trim();
-
-    if (hasTime) {
-      const rs = timeToMins(rule.startTime);
-      const re = timeToMins(rule.endTime);
-
-      if (
-        rs === null ||
-        re === null ||
-        slotStart >= re ||
-        slotEnd <= rs
-      ) {
-        continue;
-      }
-    }
-
-    return rule.reason || 'Blocked';
-  }
-
-  return null;
 }
 
 function isWindowBlocked(start, end, venue) {
@@ -230,47 +83,6 @@ function isWindowBlocked(start, end, venue) {
   });
 }
 
-/* ==========================================
-   Load venues from Google Sheets
-========================================== */
-
-async function loadVenues() {
-  const picker = document.getElementById('location');
-
-  if (!picker) return currentVenues;
-
-  try {
-    const res = await fetch(
-      API_URL + '?action=getVenues'
-    );
-
-    const venues = normalizeVenueList(
-      await res.json()
-    );
-
-    if (!venues.length) {
-      throw new Error('No venues returned');
-    }
-
-    setVenueOptions(venues);
-
-  } catch (err) {
-    setVenueOptions([]);
-
-    showError(
-      'location',
-      'Unable to load venues. Please reload the page.'
-    );
-
-    console.warn(
-      'Could not load venues from server.',
-      err
-    );
-  }
-
-  return currentVenues;
-}
-
 function normalizeVenueList(data) {
   if (!Array.isArray(data)) {
     data = data?.venues;
@@ -290,40 +102,6 @@ function normalizeVenueList(data) {
   )];
 }
 
-function setVenueOptions(venues) {
-  const picker = document.getElementById('location');
-
-  currentVenues = [...venues];
-
-  if (!picker) return;
-
-  populateVenuePicker(
-    'location',
-    currentVenues,
-    selectedVenues('location').filter(
-      v => currentVenues.includes(v)
-    )
-  );
-
-  renderAvailabilityChart();
-}
-
-/* ==========================================
-   Availability chart
-========================================== */
-
-const availabilityDate =
-  document.getElementById('availabilityDate');
-
-const availabilityChart =
-  document.getElementById('availabilityChart');
-
-const availabilityMessage =
-  document.getElementById('availabilityMessage');
-
-const refreshAvailability =
-  document.getElementById('refreshAvailability');
-
 function localDateValue(date) {
   const offsetDate = new Date(
     date.getTime() -
@@ -331,13 +109,6 @@ function localDateValue(date) {
   );
 
   return offsetDate.toISOString().slice(0, 10);
-}
-
-function setAvailabilityMessage(message, state = '') {
-  if (!availabilityMessage) return;
-
-  availabilityMessage.textContent = message;
-  availabilityMessage.dataset.state = state;
 }
 
 function readBookingField(booking, names) {
@@ -480,6 +251,7 @@ async function fetchBookingsForDate(dateValue) {
     encodeURIComponent(dateValue);
 
   const res = await fetch(url);
+  if (!res.ok) throw new Error('Booking request failed');
   const data = await res.json();
 
   if (data?.success === false) {
@@ -490,43 +262,13 @@ async function fetchBookingsForDate(dateValue) {
     );
   }
 
+  if (!Array.isArray(data) && !Array.isArray(data?.bookings ?? data?.data)) {
+    throw new Error('Invalid booking response');
+  }
   return normalizeBookings(data).filter(
     booking =>
       localDateValue(booking.start) === dateValue
   );
-}
-
-function getRequestedWindow() {
-  const startValue =
-    document.getElementById('start')?.value;
-
-  const venue = selectedVenues('location').join(', ');
-
-  const duration = parseFloat(
-    document.getElementById('duration')?.value || ''
-  );
-
-  if (
-    !startValue ||
-    !venue ||
-    !Number.isFinite(duration)
-  ) {
-    return null;
-  }
-
-  const start = new Date(startValue);
-
-  if (Number.isNaN(start.getTime())) {
-    return null;
-  }
-
-  return {
-    start,
-    end: new Date(
-      start.getTime() + duration * 3600000
-    ),
-    venue
-  };
 }
 
 function formatSlotTime(date) {
@@ -549,867 +291,483 @@ function escapeHtml(value) {
     .replace(/'/g, '&#039;');
 }
 
-function renderAvailabilityChart() {
+const byId = id => document.getElementById(id);
+const dateInput = byId('availabilityDate');
+const form = byId('bookingForm');
+const picker = byId('location');
+const chart = byId('scheduleDialog');
+const review = byId('confirmModal');
+const selected = new Set();
+let venues = [];
+let venueBlocks = [];
+let bookings = [];
+let group = 'all';
+let expanded = false;
+let requestId = 0;
+let availability = 'loading';
+let pendingBooking;
+let submitting = false;
 
-  if (!availabilityChart || !availabilityDate) {
-    return;
-  }
-
-  const dateValue =
-    availabilityDate.value ||
-    localDateValue(new Date());
-
-  const requested = getRequestedWindow();
-
-  const requestedDate = requested
-    ? localDateValue(requested.start)
-    : '';
-
-  const chartDay = new Date(
-    `${dateValue}T00:00:00`
-  );
-
-  // Filter selected venues.
-  const selected = selectedVenues('location');
-
-  const showSelectedOnly =
-    document.getElementById('showSelectedVenues')
-      ?.checked;
-
-  const displayVenues =
-    showSelectedOnly && selected.length
-      ? currentVenues.filter(
-        venue => selected.includes(venue)
-      )
-      : currentVenues;
-
-  if (!displayVenues.length) {
-    availabilityChart.innerHTML = '';
-    availabilityChart.hidden = true;
-    return;
-  }
-
-  availabilityChart.hidden = false;
-
-  // Generate time slots.
-  const slots = [];
-
-  for (
-    let hour = CHART_START_HOUR;
-    hour <= CHART_END_HOUR;
-    hour += SLOT_MINUTES / 60
-  ) {
-
-    const slotStart = new Date(chartDay);
-
-    slotStart.setHours(hour, 0, 0, 0);
-
-    const slotEnd = new Date(
-      slotStart.getTime() +
-      SLOT_MINUTES * 60000
-    );
-
-    slots.push({
-      hour,
-      start: slotStart,
-      end: slotEnd
-    });
-  }
-
-  // Calculate the required table width.
-  availabilityChart.style.setProperty(
-    '--slot-count',
-    String(slots.length)
-  );
-
-  // Column widths.
-  const columns = `
-    <colgroup>
-      <col class="venue-column">
-      <col span="${slots.length}">
-    </colgroup>
-  `;
-
-  // Time slots are now column headers.
-  const head = `
-    <thead>
-      <tr>
-        <th scope="col">Venue</th>
-
-        ${slots.map(slot => `
-          <th scope="col">
-            ${formatSlotTime(slot.start)}
-          </th>
-        `).join('')}
-
-      </tr>
-    </thead>
-  `;
-
-  // Each venue occupies one row.
-  const rows = displayVenues.map(venue => {
-
-    const vkey = venueKey(venue);
-
-    const cells = slots.map(slot => {
-
-      // Check existing bookings.
-      const booking = currentBookings.find(item =>
-
-        venueMatches(item.venue, vkey) &&
-
-        localDateValue(item.start) === dateValue &&
-
-        overlaps(
-          slot.start,
-          slot.end,
-          item.start,
-          item.end
-        )
-
-      );
-
-      // Check blocked time slots.
-      const blockReason = !booking
-        ? isBlockedSlot(
-          dateValue,
-          slot.hour,
-          vkey
-        )
-        : null;
-
-      // Highlight selected venues and booking time.
-      const isRequested =
-        requested &&
-        requestedDate === dateValue &&
-
-        venueMatches(
-          requested.venue,
-          vkey
-        ) &&
-
-        overlaps(
-          slot.start,
-          slot.end,
-          requested.start,
-          requested.end
-        );
-
-      const unavailable =
-        Boolean(booking || blockReason);
-
-      const state = unavailable
-        ? 'booked'
-        : 'open';
-
-      const label = unavailable
-        ? 'Unavailable'
-        : 'Available';
-
-      return `
-        <td class="availability-cell
-          availability-cell-${state}
-          ${isRequested
-          ? 'availability-cell-selected'
-          : ''}"
-
-          title="${escapeHtml(label)}">
-
-          <span>${label}</span>
-
-        </td>
-      `;
-
-    }).join('');
-
-    return `
-      <tr>
-
-        <th scope="row">
-          ${escapeHtml(venue)}
-        </th>
-
-        ${cells}
-
-      </tr>
-    `;
-
-  }).join('');
-
-  availabilityChart.innerHTML = `
-    ${columns}
-    ${head}
-    <tbody>
-      ${rows}
-    </tbody>
-  `;
+function formatDuration(hours) {
+  return `${hours} ${hours === 1 ? 'hour' : 'hours'} · ${hours} 小时`;
 }
 
-async function loadAvailability() {
-  if (!availabilityDate) return;
+function renderDetails(container, booking) {
+  const start = new Date(booking.start);
+  const end = new Date(+start + booking.duration * 3600000);
+  const rows = [
+    ['Event 活动', booking.eventTitle],
+    ['Venues 场地', booking.location],
+    ['Date 日期', start.toLocaleDateString('en-MY', {dateStyle: 'full'})],
+    ['Time 时间', `${formatSlotTime(start)} – ${formatSlotTime(end)}`],
+    ['Duration 时长', formatDuration(booking.duration)],
+    ['Member code 会友编号', booking.memberCode],
+    ['Name 姓名', booking.name],
+    ['Email 电邮', booking.email],
+    ['Phone 电话', booking.phone]
+  ];
+  if (booking.notes) rows.push(['Notes 备注', booking.notes]);
+  container.innerHTML = rows.map(([key, value]) =>
+    `<div><dt>${key}</dt><dd>${escapeHtml(value)}</dd></div>`
+  ).join('');
+}
 
-  const dateValue =
-    availabilityDate.value ||
-    localDateValue(new Date());
-
-  availabilityDate.value = dateValue;
-
-  setAvailabilityMessage(
-    'Loading availability…',
-    'loading'
-  );
-
-  renderAvailabilityChart();
-
+function showReceipt() {
+  let data;
   try {
-    currentBookings = await fetchBookingsForDate(
-      dateValue
-    );
-
-    renderAvailabilityChart();
-
-    setAvailabilityMessage(
-      currentBookings.length
-        ? `Showing ${currentBookings.length} booking${currentBookings.length === 1 ? '' : 's'
-        } for ${dateValue}.`
-        : `No bookings found for ${dateValue}.`,
-      'ready'
-    );
-
-  } catch (err) {
-    currentBookings = [];
-
-    renderAvailabilityChart();
-
-    setAvailabilityMessage(
-      'Could not load booking data. Do not rely on this chart until you refresh successfully.',
-      'error'
-    );
-
-    console.warn(
-      'Could not load availability:',
-      err
-    );
+    data = JSON.parse(sessionStorage.getItem('confirmedBooking'));
+  } catch {
+    // A direct visit may have no stored request.
   }
+  if (!data || !data.start) {
+    location.replace('index.html');
+    return;
+  }
+  renderDetails(byId('bookingSummary'), data);
+  if (data.ref) {
+    byId('refNumber').textContent = data.ref;
+    byId('reference').hidden = false;
+  }
+  if (String(data.status).toLowerCase() === 'approved') {
+    byId('status').textContent = 'Approved 已批准';
+    byId('notice').hidden = true;
+  }
+  document.querySelector('.receipt').hidden = false;
 }
 
-/* ==========================================
-   Validation
-========================================== */
+// Keep local calendar dates intact when switching days or crossing a month.
+function offsetDay(value, delta) {
+  const day = new Date(value + 'T12:00');
+  day.setDate(day.getDate() + delta);
+  return localDateValue(day);
+}
+
+function drawDays() {
+  const value = dateInput.value;
+  const first = offsetDay(value, -2);
+  const start = first < dateInput.min ? dateInput.min : first;
+  byId('prev').disabled = value <= dateInput.min;
+  const buttons = Array.from({length: 5}, (_, i) => {
+    const iso = offsetDay(start, i);
+    const date = new Date(iso + 'T12:00');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.date = iso;
+    button.setAttribute('aria-pressed', iso === value);
+    button.setAttribute('aria-label', date.toLocaleDateString('en-MY', {dateStyle:'full'}) +
+      ' ' + date.toLocaleDateString('zh-CN', {dateStyle:'full'}));
+    button.innerHTML = `${date.toLocaleString('en', {month:'short'})}
+      <b>${date.getDate()}</b>${date.toLocaleString('en', {weekday:'short'})}`;
+    return button;
+  });
+  byId('days').replaceChildren(...buttons);
+}
+
+function chooseDay(value) {
+  if (!value || value < dateInput.min) value = dateInput.min;
+  dateInput.value = byId('chartDate').value = value;
+  drawDays();
+  validateTime();
+  loadAvailability();
+}
+
+function getWindow() {
+  const value = dateInput.value + 'T' + byId('time').value;
+  const start = new Date(value);
+  const duration = Number(byId('duration').value);
+  const end = new Date(+start + duration * 3600000);
+  return {value, start, duration, end};
+}
+
+function timeErrors() {
+  const {start, duration, end} = getWindow();
+  if (!Number.isFinite(+start)) return ['Choose a date and time. 请选择日期和时间。', ''];
+  if (+start < Date.now() + 3600000) return ['Book at least one hour ahead. 请至少提前一小时预订。', ''];
+  if (start.getHours() < 9 || start.getHours() >= 23) return ['Choose a time from 9 am to before 11 pm. 开始时间须在早上9点至晚上11点前。', ''];
+  if (duration <= 0 || duration > 14 || duration % .5 !== 0)
+    return ['', 'Choose 0.5–14 hours in half-hour steps. 请选择半小时至14小时，以半小时为单位。'];
+  if (end.toDateString() !== start.toDateString() || end.getHours() * 60 + end.getMinutes() > 1380)
+    return ['', 'End by 11 pm. 请在晚上11点前结束。'];
+  return ['', ''];
+}
+
+function error(id, message) {
+  const el = byId(id);
+  el.classList.toggle('invalid', Boolean(message));
+  el.setAttribute('aria-invalid', Boolean(message));
+  byId(id === 'time' ? 'startError' : id + 'Error').textContent = message;
+}
+
+function validateTime() {
+  const [time, duration] = timeErrors();
+  error('time', time);
+  error('duration', duration);
+  return !time && !duration;
+}
+
+function busy(venue, start, end) {
+  return isWindowBlocked(start, end, venue) ||
+    bookings.some(item => venueMatches(item.venue, venue) && overlaps(start, end, item.start, item.end));
+}
+
+function building(name) {
+  // Match the export directory. Keep unknown rooms searchable under All.
+  if (/new building|新楼|paul hall|john hall|peter hall|new canteen|vip room|rooftop|保罗堂|约翰堂|彼得堂|贵宾室|顶楼/i.test(name)) return 'new';
+  if (/old building|旧楼|car park|library|old canteen|graceland|main hall|function hall|conference room|children|counse[l]+ing|for office only|停车场|图书馆|宣恩园地|大堂|副堂|会议室|儿童|康乐室|辅导室|会客室/i.test(name)) return 'old';
+  if (/^[ACDE]\d{2}$/i.test(name)) return 'new';
+  if (/^F(01|03|06|07|13|15|16)$/i.test(name)) return 'old';
+  return '';
+}
+
+function populatePicker() {
+  const choices = venues.map(venue => {
+    const label = document.createElement('label');
+    label.className = 'choice';
+    label.dataset.group = building(venue);
+    const subtitle = {old:'Old Building 旧楼', new:'New Building 新楼'}[label.dataset.group] || '';
+    label.innerHTML = `<input type="checkbox">
+      <span class="room-icon"><svg aria-hidden="true" viewBox="0 0 24 24">
+        <path d="M3 21V9h5V4h8v5h5v12H3Zm5-12v12m8-12v12M11 8h2m-2 4h2m-2 4h2"/></svg></span>
+      <span class="room"><strong>${escapeHtml(venue)}</strong><small>${subtitle}</small></span>
+      <span class="badge"></span>`;
+    const input = label.querySelector('input');
+    input.value = venue;
+    input.checked = selected.has(venue);
+    return label;
+  });
+  picker.replaceChildren(...choices);
+}
+
+function filterPicker() {
+  const query = byId('search').value.toLowerCase().replace(/\s/g, '');
+  let matches = 0;
+  for (const row of picker.children) {
+    const name = row.querySelector('input').value.toLowerCase().replace(/\s/g, '');
+    const match = (group === 'all' || row.dataset.group === group) && name.includes(query);
+    if (match) matches++;
+    row.hidden = !match || (!expanded && matches > 3);
+  }
+  byId('empty').hidden = !venues.length || matches > 0;
+  const more = byId('more');
+  more.hidden = matches <= 3;
+  more.setAttribute('aria-expanded', expanded);
+  more.textContent = expanded ? 'Show less 收起 ⌃' : `Show more 查看更多 (${matches - 3}) ⌄`;
+  picker.classList.toggle('expanded', expanded);
+}
+
+function render() {
+  const {start, end} = getWindow();
+  const valid = !timeErrors().some(Boolean);
+  const conflicts = [];
+  for (const row of picker.children) {
+    const input = row.querySelector('input');
+    const badge = row.querySelector('.badge');
+    const taken = availability === 'ready' && valid && busy(input.value, start, end);
+    input.disabled = !input.checked && (availability !== 'ready' || !valid || taken);
+    badge.className = 'badge';
+    if (availability !== 'ready') {
+      badge.textContent = availability === 'loading' ? 'Checking 查询中' : 'Unknown 未知';
+    } else if (!valid) {
+      badge.textContent = 'Set time 选时间';
+    } else if (taken) {
+      badge.classList.add('busy');
+      badge.textContent = input.checked ? 'Conflict 冲突 ✓' : 'Unavailable 不可用';
+      if (input.checked) conflicts.push(input.value);
+    } else if (input.checked) {
+      badge.textContent = 'Selected 已选 ✓';
+    } else {
+      badge.textContent = 'Available 可用';
+      badge.classList.add('free');
+    }
+  }
+  byId('summary').textContent = selected.size ? [...selected].join(' · ') : 'Choose venues 请选择场地';
+  byId('count').textContent = selected.size;
+  byId('range').textContent = valid ? `${formatSlotTime(start)} – ${formatSlotTime(end)}` : 'Check time 请检查时间';
+  error('location', conflicts.length ? `Unavailable 不可用：${conflicts.join(', ')}. Change time or deselect. 请更改时间或取消选择。` : '');
+  byId('removeConflicts').hidden = !conflicts.length;
+  renderChart();
+}
+
+function renderChart() {
+  if (!chart.open) return;
+  const table = byId('availabilityChart');
+  byId('chartStatus').textContent = byId('availabilityMessage').textContent;
+  table.replaceChildren();
+  if (availability !== 'ready') return;
+  const names = byId('showSelectedVenues').checked && selected.size ? [...selected] : venues;
+  const slots = [];
+  for (let hour = CHART_START_HOUR; hour <= CHART_END_HOUR; hour++) {
+    const start = new Date(dateInput.value + 'T00:00');
+    start.setHours(hour);
+    slots.push({start, end: new Date(+start + SLOT_MINUTES * 60000)});
+  }
+  const period = getWindow();
+  const headers = slots.map(s => `<th scope="col">${formatSlotTime(s.start)}</th>`);
+  const rows = names.map(name => {
+    const cells = slots.map(({start, end}) => {
+      const taken = busy(name, start, end);
+      const marked = selected.has(name) && overlaps(start, end, period.start, period.end);
+      return `<td class="${taken ? 'busy' : 'free'}${marked ? ' requested' : ''}">${taken ? 'Busy 忙碌' : 'Free 可用'}</td>`;
+    });
+    return `<tr><th scope="row">${escapeHtml(name)}</th>${cells.join('')}</tr>`;
+  });
+  table.innerHTML = `<thead><tr><th scope="col">Venue 场地</th>${headers.join('')}</tr></thead><tbody>${rows.join('')}</tbody>`;
+}
+
+async function list(action) {
+  const response = await fetch(API_URL + '?action=' + action);
+  if (!response.ok) throw new Error(action);
+  return response.json();
+}
+
+// Ignore late responses after a quick date change. Never mark rooms free on a failed read.
+async function loadAvailability(refresh = false) {
+  const version = ++requestId;
+  availability = 'loading';
+  const message = byId('availabilityMessage');
+  message.dataset.state = availability;
+  message.textContent = 'Checking availability… 正在查询场地…';
+  byId('retry').hidden = true;
+  render();
+  try {
+    const [rooms, rules, daily] = await Promise.all([
+      venues.length ? venues : list('getVenues').then(normalizeVenueList),
+      !refresh && venues.length ? venueBlocks : list('getVenueBlocks'),
+      fetchBookingsForDate(dateInput.value)
+    ]);
+    if (version !== requestId) return;
+    const blocks = Array.isArray(rules) ? rules : rules?.blocks;
+    if (!rooms.length || !Array.isArray(blocks)) throw new Error('Missing venue data');
+    venueBlocks = blocks.filter(rule => ['specific', 'weekly'].includes(rule.type));
+    bookings = daily;
+    if (!venues.length) {
+      venues = rooms;
+      populatePicker();
+      filterPicker();
+    }
+    availability = 'ready';
+    message.textContent = '';
+  } catch (err) {
+    if (version !== requestId) return;
+    availability = 'error';
+    message.textContent = 'Cannot check availability. Please retry. 无法查询场地，请重试。';
+    byId('retry').hidden = false;
+    console.warn('Availability check failed', err);
+  }
+  message.dataset.state = availability;
+  render();
+  return availability === 'ready';
+}
+
 
 const validators = {
-
-  memberCode(val) {
-    if (!val.trim()) {
-      return 'Member code is required.';
-    }
-
-    if (!/^M\d{5}$/i.test(val.trim())) {
-      return 'Format must be M followed by exactly 5 digits (e.g. M12345).';
-    }
-
-    return '';
-  },
-
-  name(val) {
-    if (!val.trim()) {
-      return 'Full name is required.';
-    }
-
-    if (val.trim().length < 2) {
-      return 'Name must be at least 2 characters.';
-    }
-
-    return '';
-  },
-
-  email(val) {
-    if (!val.trim()) {
-      return 'Email address is required.';
-    }
-
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val.trim())) {
-      return 'Please enter a valid email address.';
-    }
-
-    return '';
-  },
-
-  phone(val) {
-    const digits = val.replace(/\D/g, '');
-
-    if (!val.trim()) {
-      return 'Phone number is required.';
-    }
-
-    if (digits.length < 9 || digits.length > 15) {
-      return 'Please enter a valid phone number (9–15 digits).';
-    }
-
-    return '';
-  },
-
-  eventTitle(val) {
-    if (!val.trim()) {
-      return 'Event title is required.';
-    }
-
-    if (val.trim().length < 3) {
-      return 'Event title must be at least 3 characters.';
-    }
-
-    return '';
-  },
-
-  start(val) {
-    if (!val) {
-      return 'Please select a date and start time.';
-    }
-
-    const chosen = new Date(val);
-    const now = new Date();
-
-    if (chosen <= now) {
-      return 'Start time must be in the future.';
-    }
-
-    if ((chosen - now) / 3600000 < 1) {
-      return 'Booking must be at least 1 hour from now.';
-    }
-
-    if (chosen.getHours() < 9) {
-      return 'Bookings can only start from 9:00 AM.';
-    }
-
-    if (chosen.getHours() >= 23) {
-      return 'Bookings cannot start at or after 11:00 PM.';
-    }
-
-    return '';
-  },
-
-  duration(val) {
-    const n = parseFloat(val);
-
-    if (!val) {
-      return 'Duration is required.';
-    }
-
-    if (isNaN(n) || n <= 0) {
-      return 'Please enter a positive duration.';
-    }
-
-    if (n > 14) {
-      return 'Maximum booking duration is 14 hours.';
-    }
-
-    if (n % 0.5 !== 0) {
-      return 'Duration must be in 0.5-hour increments.';
-    }
-
-    const startVal =
-      document.getElementById('start')?.value;
-
-    if (startVal) {
-      const startDt = new Date(startVal);
-
-      const endDt = new Date(
-        startDt.getTime() + n * 3600000
-      );
-
-      const endH = endDt.getHours();
-      const endM = endDt.getMinutes();
-
-      if (
-        endDt.toDateString() !== startDt.toDateString() ||
-        endH > 23 ||
-        (endH === 23 && endM > 0)
-      ) {
-        return 'Booking must end by 11:00 PM.';
-      }
-    }
-
-    return '';
-  },
-
-  location(val) {
-    if (!val) {
-      return 'Please select at least one venue.';
-    }
-
-    return '';
-  }
+  memberCode: v => /^M\d{5}$/i.test(v) ? '' : 'Enter M and five digits, e.g. M12345. 请输入 M 和五位数字。',
+  name: v => v.length >= 2 ? '' : 'Enter at least two characters. 姓名至少两个字。',
+  phone: v => /^\d{9,15}$/.test(v.replace(/\D/g, '')) ? '' : 'Enter 9–15 digits. 请输入9至15位数字。',
+  email: v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? '' : 'Enter a valid email. 请输入有效的电邮地址。',
+  eventTitle: v => v.length >= 3 ? '' : 'Enter at least three characters. 活动名称至少三个字。'
 };
 
-/* ==========================================
-   Form helpers
-========================================== */
-
-function showError(fieldId, message) {
-  const el = document.getElementById(fieldId);
-
-  const errEl = document.getElementById(
-    fieldId + 'Error'
-  );
-
-  if (message) {
-    el.classList.add('invalid');
-
-    if (errEl) {
-      errEl.textContent = message;
-    }
-
-  } else {
-    el.classList.remove('invalid');
-
-    if (errEl) {
-      errEl.textContent = '';
-    }
+function validateBooking() {
+  validateTime();
+  if (!selected.size) error('location', 'Select at least one venue. 请至少选择一个场地。');
+  for (const [id, check] of Object.entries(validators)) error(id, check(byId(id).value.trim()));
+  const invalid = form.querySelector('.invalid');
+  if (invalid) {
+    invalid.focus();
+    invalid.scrollIntoView({block: 'center'});
+    return false;
   }
+  return true;
 }
 
-function validateField(fieldId) {
-  const el = document.getElementById(fieldId);
-
-  if (!el || !validators[fieldId]) {
-    return '';
+function openReview(event) {
+  event.preventDefault();
+  if (submitting || review.open) return;
+  render();
+  if (!validateBooking()) return;
+  if (availability !== 'ready') {
+    byId('availabilityMessage').scrollIntoView({block: 'center'});
+    return;
   }
-
-  const value = fieldId === 'location'
-    ? selectedVenues('location').join(', ')
-    : el.value;
-
-  const err = validators[fieldId](value);
-
-  showError(fieldId, err);
-
-  return err;
+  const {value, duration} = getWindow();
+  pendingBooking = {
+    memberCode: byId('memberCode').value.trim().toUpperCase(),
+    name: byId('name').value.trim(),
+    email: byId('email').value.trim().toLowerCase(),
+    phone: byId('phone').value.trim(),
+    eventTitle: byId('eventTitle').value.trim(),
+    start: value,
+    duration,
+    location: [...selected].join(', '),
+    notes: byId('notes').value.trim()
+  };
+  renderDetails(byId('confirmDetails'), pendingBooking);
+  byId('confirmError').textContent = '';
+  review.showModal();
 }
 
-const formFields = [
-  'memberCode',
-  'name',
-  'email',
-  'phone',
-  'eventTitle',
-  'start',
-  'duration',
-  'location'
-];
-
-function validateAll() {
-  let ok = true;
-
-  formFields.forEach(field => {
-    if (validateField(field)) {
-      ok = false;
-    }
-  });
-
-  return ok;
-}
-
-const touched = new Set();
-
-formFields.forEach(id => {
-  const el = document.getElementById(id);
-
-  if (!el) return;
-
-  el.addEventListener('blur', () => {
-    touched.add(id);
-    validateField(id);
-  });
-
-  el.addEventListener('input', () => {
-    if (touched.has(id)) {
-      validateField(id);
-    }
-  });
-
-  el.addEventListener('change', () => {
-    touched.add(id);
-    validateField(id);
-  });
-});
-
-availabilityDate?.addEventListener(
-  'change',
-  loadAvailability
-);
-
-refreshAvailability?.addEventListener(
-  'click',
-  () => {
-    loadVenueBlocks().then(() => loadAvailability());
-  }
-);
-
-document.getElementById('start')
-  ?.addEventListener('change', () => {
-
-    const startValue =
-      document.getElementById('start').value;
-
-    if (!startValue || !availabilityDate) {
-      renderAvailabilityChart();
-      return;
-    }
-
-    if (touched.has('duration')) {
-      validateField('duration');
-    }
-
-    const dateValue = startValue.slice(0, 10);
-
-    if (availabilityDate.value !== dateValue) {
-      availabilityDate.value = dateValue;
-      loadAvailability();
-
-    } else {
-      renderAvailabilityChart();
-    }
-  });
-
-document.getElementById('duration')
-  ?.addEventListener(
-    'input',
-    renderAvailabilityChart
-  );
-
-document.getElementById('location')
-  ?.addEventListener(
-    'change',
-    renderAvailabilityChart
-  );
-
-document.getElementById('showSelectedVenues')
-  ?.addEventListener(
-    'change',
-    renderAvailabilityChart
-  );
-
-/* ==========================================
-   Confirmation modal
-========================================== */
-
-const modal =
-  document.getElementById('confirmModal');
-
-const confirmBtn =
-  document.getElementById('confirmBtn');
-
-const cancelBtn =
-  document.getElementById('cancelBtn');
-
-let pendingBooking = null;
-
-function openModal(booking) {
-  pendingBooking = booking;
-
-  const startDt = new Date(booking.start);
-
-  const endDt = new Date(
-    startDt.getTime() + booking.duration * 3600000
-  );
-
-  const fmt = dt => dt.toLocaleString('en-MY', {
-    weekday: 'short',
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit'
-  });
-
-  const rows = [
-    [
-      'Member',
-      booking.memberCode + ' — ' + booking.name
-    ],
-    ['Email', booking.email],
-    ['Phone', booking.phone],
-    ['Event', booking.eventTitle],
-    ['Venue', booking.location],
-    ['Start', fmt(startDt)],
-    ['End', fmt(endDt)],
-    [
-      'Duration',
-      booking.duration +
-      (booking.duration === 1 ? ' hour' : ' hours')
-    ],
-    ...(booking.notes
-      ? [['Notes', booking.notes]]
-      : [])
-  ];
-
-  document.getElementById('confirmDetails')
-    .innerHTML = rows.map(([label, val]) => `
-      <div class="detail-row">
-        <span class="detail-label">
-          ${label}
-        </span>
-
-        <span class="detail-value">
-          ${escapeHtml(val)}
-        </span>
-      </div>
-    `).join('');
-
-  modal.hidden = false;
-
-  document.body.style.overflow = 'hidden';
-
-  confirmBtn.focus();
-}
-
-function closeModal() {
-  modal.hidden = true;
-  document.body.style.overflow = '';
-  pendingBooking = null;
-}
-
-cancelBtn.addEventListener('click', closeModal);
-
-modal.addEventListener('click', e => {
-  if (e.target === modal) {
-    closeModal();
-  }
-});
-
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && !modal.hidden) {
-    closeModal();
-  }
-});
-
-/* ==========================================
-   Submit booking to Apps Script
-========================================== */
-
-confirmBtn.addEventListener('click', async () => {
-  if (!pendingBooking) return;
-
-  confirmBtn.disabled = true;
-  confirmBtn.textContent = 'Submitting…';
-
+async function sendRequest() {
+  if (submitting || !pendingBooking) return;
+  submitting = true;
+  const button = byId('confirmBtn');
+  const original = button.innerHTML;
+  byId('cancelBtn').disabled = button.disabled = true;
+  byId('confirmError').textContent = '';
+  button.textContent = 'Checking… 正在查询…';
   try {
-    const payload = {
-      action: 'createBooking',
-      memberCode: pendingBooking.memberCode,
-      name: pendingBooking.name,
-      email: pendingBooking.email,
-      phone: pendingBooking.phone,
-      eventTitle: pendingBooking.eventTitle,
-      start: pendingBooking.start,
-      duration: pendingBooking.duration,
-
-      // Comma-separated venue names.
-      location: pendingBooking.location,
-
-      notes: pendingBooking.notes || ''
-    };
-
-    const res = await fetch(API_URL, {
+    if (!await loadAvailability(true)) {
+      byId('confirmError').textContent = byId('availabilityMessage').textContent;
+      return;
+    }
+    if (timeErrors().some(Boolean) || picker.classList.contains('invalid')) {
+      review.close();
+      validateBooking();
+      return;
+    }
+    button.textContent = 'Submitting… 提交中…';
+    const response = await fetch(API_URL, {
       method: 'POST',
-      body: JSON.stringify(payload)
+      body: JSON.stringify({action: 'createBooking', ...pendingBooking})
     });
-
-    const result = await res.json();
-
+    const result = await response.json();
     if (!result.success) {
-      closeModal();
-
-      const startEl =
-        document.getElementById('start');
-
-      startEl.classList.add('invalid');
-
-      document.getElementById('startError')
-        .textContent =
-        result.message ||
-        'One or more selected venues are unavailable.';
-
-      startEl.scrollIntoView({
-        behavior: 'smooth',
-        block: 'center'
-      });
-
+      byId('confirmError').textContent = result.message || 'Request failed. Check the time and venues. 申请失败，请检查时间和场地。';
       return;
     }
-
-    const confirmedData = {
-      ...pendingBooking,
-
-      ref: result.ref ||
-        ('BK-' + Date.now().toString(36).toUpperCase()),
-
-      bookedAt: new Date().toISOString()
-    };
-
-    sessionStorage.setItem(
-      'confirmedBooking',
-      JSON.stringify(confirmedData)
-    );
-
-    closeModal();
-
-    window.location.href = 'success.html';
-
-  } catch (err) {
-    closeModal();
-
-    alert(
-      'A network error occurred. Please check your connection and try again.'
-    );
-
-    console.error('Booking error:', err);
-
+    const data = {...pendingBooking, ref: result.ref, status: result.status, bookedAt: new Date().toISOString()};
+    try {
+      sessionStorage.setItem('confirmedBooking', JSON.stringify(data));
+      location.assign('success.html');
+    } catch {
+      // The server already accepted the request. Do not prompt a second submission.
+      review.close();
+      form.hidden = true;
+      document.querySelector('h1').textContent = 'Request submitted 申请已提交';
+      const notice = document.createElement('p');
+      notice.textContent = result.ref ? 'Reference 编号 ' + result.ref : 'Please wait for approval. 请等待审核。';
+      form.after(notice);
+    }
+  } catch {
+    byId('confirmError').textContent = 'Could not verify submission. Check with the office before retrying. 无法确认申请结果，请先联系办公室。';
   } finally {
-    confirmBtn.disabled = false;
-    confirmBtn.textContent = 'Confirm Booking';
+    submitting = false;
+    button.innerHTML = original;
+    byId('cancelBtn').disabled = button.disabled = false;
   }
-});
+}
 
-/* ==========================================
-   Form submission
-========================================== */
-
-document.getElementById('bookingForm')
-  .addEventListener('submit', e => {
-
-    e.preventDefault();
-
-    formFields.forEach(id => touched.add(id));
-
-    if (!validateAll()) {
-      const firstInvalid =
-        document.querySelector('.invalid');
-
-      if (firstInvalid) {
-        firstInvalid.scrollIntoView({
-          behavior: 'smooth',
-          block: 'center'
-        });
-      }
-
-      return;
-    }
-
-    const startVal =
-      document.getElementById('start').value;
-
-    const duration = parseFloat(
-      document.getElementById('duration').value
-    );
-
-    const selected = selectedVenues('location');
-
-    // Convert multiple venues into one string.
-    const location = selected.join(', ');
-
-    const startDate = new Date(startVal);
-
-    const endDate = new Date(
-      startDate.getTime() + duration * 3600000
-    );
-
-    // Check ALL selected venues.
-    const blockedVenue = selected.find(
-      venue => isWindowBlocked(
-        startDate,
-        endDate,
-        venue
-      )
-    );
-
-    if (blockedVenue) {
-      const startEl =
-        document.getElementById('start');
-
-      startEl.classList.add('invalid');
-
-      document.getElementById('startError')
-        .textContent =
-        `${blockedVenue} is blocked during the selected time. Please choose a different date, time, or venue.`;
-
-      startEl.scrollIntoView({
-        behavior: 'smooth',
-        block: 'center'
-      });
-
-      return;
-    }
-
-    const booking = {
-      memberCode: document
-        .getElementById('memberCode')
-        .value.trim().toUpperCase(),
-
-      name: document
-        .getElementById('name')
-        .value.trim(),
-
-      email: document
-        .getElementById('email')
-        .value.trim().toLowerCase(),
-
-      phone: document
-        .getElementById('phone')
-        .value.trim(),
-
-      eventTitle: document
-        .getElementById('eventTitle')
-        .value.trim(),
-
-      start: startVal,
-      duration,
-      location,
-
-      notes: document
-        .getElementById('notes')
-        .value.trim()
-    };
-
-    openModal(booking);
-  });
-
-/* ==========================================
-   Initialize
-========================================== */
-
-(function setMinDatetime() {
-  const input = document.getElementById('start');
-
-  if (!input) return;
-
+function initBooking() {
+  for (let i = 1; i <= 28; i++) {
+    byId('duration').add(new Option(formatDuration(i / 2), String(i / 2)));
+  }
   const now = new Date();
-
-  now.setMinutes(now.getMinutes() + 60);
-  now.setSeconds(0);
-
-  const earliest = new Date(now);
-
-  if (earliest.getHours() < 9) {
-    earliest.setHours(9, 0, 0, 0);
+  const earliest = new Date(Math.ceil((+now + 3600000) / 1800000) * 1800000);
+  if (earliest.getHours() >= 23) {
+    earliest.setDate(earliest.getDate() + 1);
+    earliest.setHours(9, 0);
   }
-
-  const minDt = earliest > now ? earliest : now;
-
-  input.min = new Date(
-    minDt - minDt.getTimezoneOffset() * 60000
-  ).toISOString().slice(0, 16);
-
-  if (availabilityDate) {
-    availabilityDate.min =
-      localDateValue(new Date());
-
-    availabilityDate.value =
-      availabilityDate.value ||
-      localDateValue(new Date());
+  if (earliest.getHours() < 9) earliest.setHours(9, 0);
+  byId('time').value = earliest.toTimeString().slice(0, 5);
+  byId('duration').value = String(Math.min(2, 23 - earliest.getHours() - earliest.getMinutes() / 60));
+  dateInput.min = byId('chartDate').min = localDateValue(now);
+  for (const input of [dateInput, byId('chartDate')]) {
+    input.addEventListener('change', () => chooseDay(input.value));
   }
-})();
+  byId('days').addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    chooseDay(button.dataset.date);
+    byId('days').querySelector('[aria-pressed=true]').focus({preventScroll:true});
+  });
+  byId('prev').onclick = () => chooseDay(offsetDay(dateInput.value, -5));
+  byId('next').onclick = () => chooseDay(offsetDay(dateInput.value, 5));
+  for (const id of ['time','duration']) {
+    byId(id).addEventListener('input', () => {
+      validateTime();
+      render();
+    });
+  }
+  byId('filters').onclick = event => {
+    const button = event.target.closest('button');
+    if (!button) return;
+    group = button.dataset.group;
+    for (const tab of byId('filters').children) tab.setAttribute('aria-pressed', tab === button);
+    expanded = false;
+    filterPicker();
+  };
+  byId('search').oninput = () => {
+    expanded = false;
+    filterPicker();
+  };
+  byId('search').onkeydown = event => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      picker.querySelector('.choice:not([hidden]) input:enabled')?.focus();
+    }
+  };
+  byId('more').onclick = () => {
+    expanded = !expanded;
+    filterPicker();
+    picker.scrollTop = 0;
+    if (expanded) picker.focus({preventScroll:true});
+  };
+  picker.onchange = ({target}) => {
+    if (target.checked) selected.add(target.value);
+    else selected.delete(target.value);
+    render();
+  };
+  byId('removeConflicts').onclick = () => {
+    const {start, end} = getWindow();
+    for (const input of picker.querySelectorAll('input:checked')) {
+      if (busy(input.value, start, end)) {
+        selected.delete(input.value);
+        input.checked = false;
+      }
+    }
+    render();
+    byId('search').focus();
+  };
+  byId('timetable').onclick = () => {
+    chart.showModal();
+    renderChart();
+  };
+  byId('closeTable').onclick = () => chart.close();
+  byId('refreshAvailability').onclick = byId('retry').onclick = () => loadAvailability(true);
+  byId('showSelectedVenues').onchange = renderChart;
+  for (const [id, check] of Object.entries(validators)) {
+    const input = byId(id);
+    input.onblur = () => error(id, check(input.value.trim()));
+    input.oninput = () => {
+      if (input.classList.contains('invalid')) error(id, check(input.value.trim()));
+    };
+  }
+  form.onsubmit = openReview;
+  review.oncancel = event => { if (submitting) event.preventDefault(); };
+  byId('cancelBtn').onclick = () => review.close();
+  byId('confirmBtn').onclick = sendRequest;
+  chooseDay(localDateValue(earliest));
+}
 
-loadVenues()
-  .then(() => loadVenueBlocks())
-  .then(() => loadAvailability());
+if (form) initBooking();
+else showReceipt();
