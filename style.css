@@ -2,8 +2,11 @@
 :root {
   --ink: #24252c;
   --muted: #625e71;
-  --accent: #5f33e1;
-  --lavender: #eee9ff;
+  --accent-pale: #F5EFFF;
+  --accent-soft: #E5D9F2;
+  --accent-light: #CDC1FF;
+  --accent: #A594F9;
+  --accent-dark: var(--ink);
   --error: #a13120;
   --heading: "Lexend Deca", "Microsoft YaHei", system-ui, sans-serif;
   --shadow: 0 6px 20px #3a237508;
@@ -31,11 +34,11 @@ h2 { font-size: clamp(1.18rem, 2vw, 1.52rem); font-weight: 600; }
 h1 span, h2 span { font-size: .86em; letter-spacing: 0; white-space: nowrap; }
 button, input, textarea, select { font: inherit; color: inherit; background: transparent; border: 0; padding: 0; }
 button, select, input:is([type=date],[type=time],[type=checkbox]) { cursor: pointer; }
-button, a { color: var(--accent); font-weight: 700; min-height: 2.8rem; }
+button, a { color: var(--accent-dark); font-weight: 700; min-height: 2.8rem; }
 button:disabled { color: #746e85; cursor: default; }
 button:enabled:active { transform: translateY(1px); }
-:focus-visible, .choice:has(:focus-visible) { outline: 3px solid #4821bd; outline-offset: 3px; }
-input, textarea, select { accent-color: var(--accent); }
+:focus-visible, .choice:has(:focus-visible) { outline: 3px solid var(--accent-dark); outline-offset: 3px; }
+input, textarea, select { accent-color: var(--accent-dark); }
 input::placeholder, textarea::placeholder { color: #757282; font-weight: 400; opacity: 1; }
 form, .fields { display: grid; gap: 1.25rem; }
 .panel, dialog {
@@ -60,9 +63,9 @@ form, .fields { display: grid; gap: 1.25rem; }
 }
 #days button { padding: .8rem 0; color: var(--ink); font-weight: 600; }
 #days b { display: block; margin: .25rem auto; font: 600 1.45rem var(--heading); }
-.date-link, .control label { color: #38266b; font-weight: 700; }
+.date-link, .control label { color: var(--accent-dark); font-weight: 700; }
 .date-link { margin: .6rem 0; font-size: .94rem; }
-input[type=date] { min-height: 2.75rem; color: var(--accent); font-weight: 700; max-width: 100%; }
+input[type=date] { min-height: 2.75rem; color: var(--accent-dark); font-weight: 700; max-width: 100%; }
 .control { position: relative; padding: .6rem 1.1rem; }
 .control label { display: block; font-size: .92rem; cursor: pointer; }
 .control :is(input,textarea,select), .search input {
@@ -74,7 +77,7 @@ input[type=date] { min-height: 2.75rem; color: var(--accent); font-weight: 700; 
   outline: none;
 }
 .control textarea { resize: vertical; field-sizing: content; max-height: 12rem; }
-.control:focus-within, .search:focus-within { outline: 2px solid var(--accent); }
+.control:focus-within, .search:focus-within { outline: 2px solid var(--accent-dark); }
 .control:has(.invalid) { outline: 2px solid var(--error); }
 .timed { display: grid; padding-left: 4.2rem; margin-bottom: 1rem; }
 /* Native time fields ignore placeholder. Keep the picker and keyboard accessible. */
@@ -99,12 +102,17 @@ input[type=date] { min-height: 2.75rem; color: var(--accent); font-weight: 700; 
   width: 2.25rem;
   height: 2.25rem;
   border-radius: .75rem;
-  background: var(--lavender) center / 1.4rem no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235f33e1' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 6v6l4 2'/%3E%3C/svg%3E");
+  background: var(--accent-soft) center / 1.4rem no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2324252c' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 6v6l4 2'/%3E%3C/svg%3E");
 }
-.primary, #days [aria-pressed=true], #filters [aria-pressed=true], .check {
+.primary, .check {
   background: var(--accent);
-  color: white;
-  box-shadow: 0 8px 20px #5f33e125;
+  color: var(--ink);
+  box-shadow: 0 8px 20px #A594F940;
+}
+#days [aria-pressed=true], #filters [aria-pressed=true] {
+  background: var(--accent-light);
+  color: var(--accent-dark);
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 .check { display: grid; place-items: center; border-radius: 50%; }
 #venueHint { color: var(--muted); font-size: .94rem; overflow-wrap: anywhere; margin: -.65rem 0 1rem; }
@@ -114,19 +122,19 @@ svg { width: 1.4rem; height: 1.4rem; stroke: currentColor; stroke-width: 2; fill
 .search svg { color: var(--accent); }
 #filters { margin: 1rem 0; gap: .45rem; flex-wrap: wrap; }
 #filters button, .badge, #refreshAvailability, #retry {
-  background: var(--lavender);
-  color: #5124bf;
+  background: var(--accent-soft);
+  color: var(--accent-dark);
   border-radius: 2rem;
   padding: .5rem .85rem;
 }
-#filters button { flex: 1 1 auto; padding-inline: .45rem; }
+#filters button { flex: 1 1 auto; padding-inline: .45rem; background: var(--accent-pale); }
 #location { display: grid; gap: .8rem; }
 .choice { position: relative; padding: .9rem; cursor: pointer; flex-wrap: wrap; }
 .choice input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.choice:has(:checked) { box-shadow: inset 0 0 0 2px #8d71ed; }
+.choice:has(:checked) { background: var(--accent-pale); box-shadow: inset 0 0 0 2px var(--accent); }
 .choice:has(:disabled) { cursor: default; }
 .room-icon { background: #ffe4f0; color: #b4256d; padding: .55rem; display: grid; border-radius: .75rem; }
-.choice:nth-child(3n+2) .room-icon { background: var(--lavender); color: var(--accent); }
+.choice:nth-child(3n+2) .room-icon { background: var(--accent-soft); color: var(--accent-dark); }
 .choice:nth-child(3n) .room-icon { background: #ffecdf; color: #bb4a11; }
 .room { flex: 1 1 8rem; overflow-wrap: anywhere; }
 .room strong { display: block; font: 600 1.05rem/1.35 var(--heading); }
@@ -134,6 +142,18 @@ svg { width: 1.4rem; height: 1.4rem; stroke: currentColor; stroke-width: 2; fill
 .badge { margin-left: auto; padding: .35rem .65rem; font-weight: 700; font-size: .9rem; }
 .free { color: #146147; background: #e0f8ef; }
 .busy { color: var(--error); background: #ffede6; }
+/* Grey only confirmed unavailability. A selected conflict can still be removed. */
+.choice:has(input:disabled):has(.busy) {
+  background: #eceef1;
+  color: #555b65;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+.choice:has(input:disabled):has(.busy) .room small { color: inherit; }
+.choice:has(input:disabled):has(.busy) :is(.room-icon, .badge) {
+  background: #dde0e5;
+  color: #505661;
+}
 #more, #cancelBtn, #retry { display: block; margin: .6rem auto 0; }
 #availabilityMessage, .error { margin: .6rem 0; overflow-wrap: anywhere; }
 .error, [data-state=error] { color: var(--error); }
@@ -154,7 +174,7 @@ svg { width: 1.4rem; height: 1.4rem; stroke: currentColor; stroke-width: 2; fill
 }
 .primary [lang] { letter-spacing: .04em; }
 .primary [aria-hidden] { font-size: 1.45rem; line-height: 1; }
-.primary:disabled { background: #645688; color: white; }
+.primary:disabled { background: #e6e3ee; color: #5a546a; }
 html:has(#bookingForm) { scroll-padding-bottom: var(--bar-height, 6rem); }
 body:has(#bookingForm) { padding-bottom: calc(var(--bar-height, 6rem) + .75rem); }
 #bookingBar {
@@ -183,8 +203,8 @@ body:has(#bookingForm) { padding-bottom: calc(var(--bar-height, 6rem) + .75rem);
 #bookingBar:not(.at-bottom) #submitBtn,
 #bookingBar.at-bottom #selectionSummary { visibility: hidden; }
 #selectionSummary {
-  background: var(--lavender);
-  color: #4820bf;
+  background: var(--accent-soft);
+  color: var(--accent-dark);
   font: 600 1rem/1.35 var(--heading);
 }
 .venue-action {
@@ -197,7 +217,7 @@ body:has(#bookingForm) { padding-bottom: calc(var(--bar-height, 6rem) + .75rem);
 #venueCount {
   flex: none;
   background: var(--accent);
-  color: white;
+  color: var(--ink);
   padding: 0 .5rem;
   border-radius: 2rem;
 }
@@ -230,7 +250,7 @@ dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; white-space: pre-wrap
 .scroll { overflow: auto; max-height: 53dvh; margin-top: 1rem; }
 table { border-spacing: .2rem; font-size: .95rem; }
 td, th { border-radius: .35rem; padding: .6rem; text-align: center; min-width: 6rem; }
-th { position: sticky; background: var(--lavender); top: 0; z-index: 2; }
+th { position: sticky; background: var(--accent-soft); top: 0; z-index: 2; }
 th:first-child { left: 0; min-width: clamp(6rem, 26vw, 12rem); overflow-wrap: anywhere; }
 tbody th { top: auto; z-index: 1; }
 thead th:first-child { z-index: 3; }
@@ -268,8 +288,8 @@ td.requested { box-shadow: inset 0 0 0 2px var(--accent); }
   .primary > :first-child { flex-basis: 100%; }
 }
 @media (hover: hover) {
-  .primary:not(:disabled):hover { background: #4820bf; }
-  .choice:has(:enabled):hover, #days button:enabled:hover, #filters button:hover { box-shadow: inset 0 0 0 2px #8d71ed; }
+  .primary:not(:disabled):hover { background: var(--accent-light); }
+  .choice:has(:enabled):hover, #days button:enabled:hover, #filters button:hover { box-shadow: inset 0 0 0 2px var(--accent-dark); }
   button:not(.primary):enabled:hover { text-decoration: underline; }
 }
 @media (forced-colors: active) {
