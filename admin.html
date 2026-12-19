@@ -22,15 +22,18 @@
     <div class="container topbar-content">
       <a class="brand" href="#top">
         <span class="logo"><svg aria-hidden="true" viewBox="0 0 24 24">
-          <rect x="3" y="5" width="18" height="16" rx="4"/><path d="M7 3v4m10-4v4M3 10h18M8.5 15l2.5 2.5 4.5-4.5"/>
-        </svg></span>
-        <span>GKGRACE<small>Venue administration</small></span>
+            <rect x="3" y="5" width="18" height="16" rx="4" />
+            <path d="M7 3v4m10-4v4M3 10h18M8.5 15l2.5 2.5 4.5-4.5" />
+          </svg></span>
+        <span>GKGRACE<small>Venue Booking Management</small></span>
       </a>
       <nav id="navLinks" class="nav-links" aria-label="Admin sections" hidden>
         <a href="#bookings">Bookings</a><a href="#availability">Availability</a><a href="#management">Management</a>
       </nav>
-      <div class="topbar-right"><a class="quiet-link" href="index.html" target="_blank" rel="noopener">Booking form ↗</a>
-        <button type="button" class="btn btn-secondary" id="logoutBtn" hidden>Log out</button></div>
+      <div class="topbar-right"><a class="quiet-link" href="index.html" target="_blank" rel="noopener">Booking form
+          ↗</a>
+        <button type="button" class="btn btn-secondary" id="logoutBtn" hidden>Log out</button>
+      </div>
     </div>
   </header>
   <main class="container">
@@ -53,31 +56,49 @@
           <h1 id="bookingsTitle">Bookings</h1>
           <div class="header-actions">
             <button type="button" class="btn btn-secondary" id="adminRefresh">
-              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg> Refresh
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7" />
+              </svg> Refresh
             </button>
             <button type="button" class="btn btn-secondary" id="exportWeeklyBtn">
-              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg> Export weekly Excel
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" />
+              </svg> Export weekly Excel
             </button>
             <button class="btn btn-primary" type="button" id="jumpAddBooking">
-              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></svg> Add booking
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M4 12h16M12 4v16" />
+              </svg> Add booking
             </button>
           </div>
         </div>
         <div class="stats" role="group" aria-label="Bookings matching the current filters">
           <div class="stat">
-            <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 15h2m4 0h2"/></svg>
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <rect x="3" y="5" width="18" height="16" rx="3" />
+              <path d="M7 3v4m10-4v4M3 10h18M8 15h2m4 0h2" />
+            </svg>
             <span>Total shown</span><strong id="totalCount">0</strong>
           </div>
           <div class="stat pending">
-            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 7v5l3 2" />
+            </svg>
             <span>Pending</span><strong id="pendingCount">0</strong>
           </div>
           <div class="stat approved">
-            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="9" />
+              <path d="m8 12 3 3 5-6" />
+            </svg>
             <span>Approved</span><strong id="approvedCount">0</strong>
           </div>
           <div class="stat rejected">
-            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6m0-6-6 6"/></svg>
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="9" />
+              <path d="m9 9 6 6m0-6-6 6" />
+            </svg>
             <span>Rejected</span><strong id="rejectedCount">0</strong>
           </div>
         </div>
@@ -135,8 +156,8 @@
         </div>
         <div class="panel booking-list">
           <div class="filters" role="group" aria-label="Booking filters">
-            <div class="field search-field"><label for="filterSearch">Search</label><input type="search" id="filterSearch"
-                placeholder="Name, reference, event…"></div>
+            <div class="field search-field"><label for="filterSearch">Search</label><input type="search"
+                id="filterSearch" placeholder="Name, reference, event…"></div>
             <div class="field"><label for="filterFuture">Time window</label><select id="filterFuture">
                 <option value="future">Upcoming</option>
                 <option value="all">All dates</option>
@@ -157,7 +178,9 @@
               <label for="venueToggle">Venues</label>
               <button id="venueToggle" type="button" aria-expanded="false" aria-controls="venueMenu">
                 <span id="venueSummary">All venues</span>
-                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
               </button>
               <div id="venueMenu" hidden>
                 <input type="search" id="venueSearch" aria-label="Search venues" placeholder="Search venues…">
@@ -169,7 +192,8 @@
                 </div>
               </div>
             </div>
-            <div class="field"><label for="filterFromDate">From date</label><input type="date" id="filterFromDate"></div>
+            <div class="field"><label for="filterFromDate">From date</label><input type="date" id="filterFromDate">
+            </div>
             <div class="field"><label for="filterToDate">To date</label><input type="date" id="filterToDate"></div>
           </div>
           <div class="filter-summary">
@@ -242,10 +266,12 @@
                     data-venue-picker>Loading venues…</div>
                   <small class="venue-picker-help">Select one or more venues.</small>
                 </div>
-                <div class="field"><label for="normalStart">Booking date and time *</label><input type="datetime-local"
+                <div class="field full"><label for="normalDate">Booking date *</label><input type="date"
+                    id="normalDate" required></div>
+                <div class="field"><label for="normalStart">Start time *</label><input type="time"
                     id="normalStart" required></div>
-                <div class="field"><label for="normalDuration">Duration (hours) *</label><input type="number"
-                    id="normalDuration" min="0.5" max="14" step="0.5" value="2" required></div>
+                <div class="field"><label for="normalEndTime">End time *</label><input type="time"
+                    id="normalEndTime" required></div>
                 <div class="field"><label for="normalOrganizer">Organizer *</label><input id="normalOrganizer" required
                     maxlength="150"></div>
                 <div class="field"><label for="normalMemberCode">Member code *</label><input id="normalMemberCode"
@@ -279,7 +305,9 @@
                     data-venue-picker>Loading venues…</div>
                   <small class="venue-picker-help">Select one or more venues.</small>
                 </div>
-                <div class="field"><label for="recurringWeekday">Every *</label><select id="recurringWeekday" required>
+                <div class="field"><label for="recurringIntervalWeeks">Repeat every (weeks) *</label>
+                  <input type="number" id="recurringIntervalWeeks" min="1" step="1" value="1" required></div>
+                <div class="field"><label for="recurringWeekday">Day of week *</label><select id="recurringWeekday" required>
                     <option value="0">Sunday</option>
                     <option value="1">Monday</option>
                     <option value="2">Tuesday</option>
@@ -404,8 +432,24 @@
         </div>
         <div class="field"><label for="editStart">Start date and time</label><input type="datetime-local" id="editStart"
             required></div>
-        <div class="field"><label for="editDuration">Duration (hours)</label><input type="number" step="0.5" min="0.5"
-            max="14" id="editDuration" required></div>
+        <div class="field"><label for="editEndTime">End time</label><input type="time" id="editEndTime" required></div>
+        <div id="seriesFields" class="tool-form full" hidden>
+          <div class="field full" id="legacySeries" hidden>
+            <strong>Confirm which bookings belong to this series</strong>
+            <small class="muted">Uncheck any unrelated dates before saving.</small>
+            <div id="legacyDates"></div>
+          </div>
+          <div class="field"><label for="editIntervalWeeks">Repeat every (weeks)</label>
+            <input type="number" id="editIntervalWeeks" min="1" step="1" required></div>
+          <div class="field"><label for="editWeekday">Day of week</label><select id="editWeekday" required></select></div>
+          <div class="field"><label for="editFromDate">From date</label><input type="date" id="editFromDate" required></div>
+          <div class="field"><label for="editUntilDate">Until date</label><input type="date" id="editUntilDate" required></div>
+          <div class="occurrence-preview full" aria-live="polite">
+            <strong id="editCount"></strong>
+            <div id="editPreview" class="occurrence-tags"></div>
+            <p id="editRemovals" class="message"></p>
+          </div>
+        </div>
         <div class="field full"><span id="editLocationLabel">Venues *</span>
           <div id="editLocation" class="venue-picker" role="group" aria-labelledby="editLocationLabel"
             data-venue-picker>Loading venues…</div>

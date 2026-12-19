@@ -111,7 +111,7 @@ function venueMatches(location, venue) {
   );
 }
 
-function selectedVenues(id) {
+function checkedValues(id) {
   return Array.from(
     el(id).querySelectorAll(
       'input[type="checkbox"]:checked'
@@ -119,6 +119,8 @@ function selectedVenues(id) {
     input => input.value
   );
 }
+
+const selectedVenues = checkedValues;
 
 function populateVenuePicker(
   id,
@@ -996,7 +998,7 @@ function renderRows() {
                 data-action="edit"
                 data-id="${htmlEscape(b.id)}"
                 ${busy ? 'disabled' : ''}>
-                Edit
+                ${type === 'Recurring' ? 'Edit one' : 'Edit'}
               </button>
 
               <button
@@ -1007,6 +1009,10 @@ function renderRows() {
                 Reject
               </button>
 
+              ${type === 'Recurring' && b.status === 'approved' && !b.id.startsWith('CAL-IMPORT-') ? `
+                <button type="button" class="btn-small" data-action="series"
+                  data-id="${htmlEscape(b.id)}" ${busy ? 'disabled' : ''}>Edit series</button>
+              ` : ''}
             </div>
           </td>
 
@@ -1644,6 +1650,21 @@ el('adminBookingRows')
       return;
     }
 
+    if (button.dataset.action === 'series') {
+      button.disabled = true;
+      setText('adminMessage', 'Loading recurring schedule…');
+      try {
+        const series = await rpc('getBookingSeries', { bookingId: b.id });
+        setText('adminMessage', '');
+        openEditModal(b, series);
+      } catch (err) {
+        setText('adminMessage', err.message, 'error');
+      } finally {
+        button.disabled = false;
+      }
+      return;
+    }
+
     if (button.dataset.action === 'whatsapp') {
       openWhatsAppModal(b);
       return;
@@ -1718,30 +1739,70 @@ el('adminBookingRows')
    Edit booking
 ========================================== */
 
-function openEditModal(b) {
+function bookingDuration(start, end, halfHours = true) {
+  const minutes = timeMins(end) - timeMins(start);
+  if (!start || !end || !Number.isFinite(minutes) || minutes <= 0) {
+    throw new Error('End time must be after start time on the same day.');
+  }
+  if (start < '09:00' || end > '23:00') {
+    throw new Error('Book between 9 am and 11 pm.');
+  }
+  if (halfHours && minutes % 30) {
+    throw new Error('Book in 30-minute intervals from the start time.');
+  }
+  return minutes / 60;
+}
+
+let editingSeries = null;
+el('editWeekday').innerHTML = el('recurringWeekday').innerHTML;
+
+function openEditModal(b, series = null) {
+  editingSeries = series;
+  const rule = series?.rule;
+  const recurring = b.bookingType === 'recurringbooking';
+  el('seriesFields').hidden = !series;
+  for (const field of el('seriesFields').querySelectorAll('input,select')) {
+    field.disabled = !series;
+  }
+  setText('editModalTitle', series ? 'Edit recurring series' : recurring ? 'Edit this occurrence' : 'Edit booking');
+  setText('editSaveBtn', series ? 'Save series' : 'Save changes');
+  el('editStart').type = series ? 'time' : 'datetime-local';
+  el('editStart').labels[0].textContent = series ? 'Start time' : 'Start date and time';
+  const end = b.end || (b.start && new Date(+b.start + b.duration * 3600000));
   const values = {
     editRef: b.id,
 
-    editBookingType:
-      b.bookingType === 'recurringbooking'
-        ? 'Recurring booking'
-        : 'Normal booking',
+    editBookingType: recurring ? 'Recurring booking' : 'Normal booking',
 
-    editMemberCode: b.memberCode,
-    editName: b.name,
-    editEmail: b.email,
-    editPhone: b.phone,
-
-    editEventTitle: b.title,
-
-    editStart: b.start
-      ? localDateTime(b.start)
-      : '',
-
-    editDuration: b.duration,
-
-    editNotes: b.notes
+    editMemberCode: rule?.memberCode ?? b.memberCode,
+    editName: rule?.name ?? b.name,
+    editEmail: rule?.email ?? b.email,
+    editPhone: rule?.phone ?? b.phone,
+    editEventTitle: rule?.eventTitle ?? b.title,
+    editStart: rule?.startTime ?? (b.start ? localDateTime(b.start) : ''),
+    editEndTime: rule?.endTime ?? (end ? localDateTime(end).slice(11) : ''),
+    editNotes: rule?.notes ?? b.notes
   };
+
+  el('legacyDates').replaceChildren();
+  el('legacySeries').hidden = !series?.candidates;
+  if (series) {
+    Object.assign(values, {
+      editFromDate: rule.fromDate, editUntilDate: rule.untilDate,
+      editIntervalWeeks: rule.intervalWeeks, editWeekday: rule.weekday
+    });
+    for (const { id, date } of series.candidates || []) {
+      const label = document.createElement('label');
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.value = id;
+      box.dataset.date = date;
+      box.checked = true;
+      box.disabled = id === b.id;
+      label.append(box, bookingDay.format(new Date(date + 'T00:00:00')));
+      el('legacyDates').append(label);
+    }
+  }
 
   for (const [id, value] of Object.entries(values)) {
     el(id).value = value;
@@ -1751,21 +1812,16 @@ function openEditModal(b) {
   populateVenuePicker(
     'editLocation',
     venues,
-    splitVenues(b.venue)
+    splitVenues(rule?.location ?? b.venue)
   );
 
-  el('editMemberCode').required =
-    b.bookingType !== 'recurringbooking';
-
-  el('editName').required =
-    b.bookingType !== 'recurringbooking';
-
-  el('editPhone').required =
-    b.bookingType !== 'recurringbooking';
+  for (const id of ['editMemberCode', 'editName', 'editPhone']) el(id).required = !recurring;
+  if (series) renderRecurringPreview('edit');
 
   setText('editMessage', '');
 
   openModal('editModal');
+  el('editForm').closest('.modal').scrollTop = 0;
 }
 
 el('editForm').addEventListener(
@@ -1790,8 +1846,6 @@ el('editForm').addEventListener(
 
     const button = el('editSaveBtn');
 
-    button.disabled = true;
-
     const payload = {
       bookingId: val('editRef'),
 
@@ -1802,21 +1856,43 @@ el('editForm').addEventListener(
 
       eventTitle: val('editEventTitle'),
 
-      start: val('editStart'),
-
-      duration: Number(val('editDuration')),
-
       // Comma-separated selected venues.
       location: val('editLocation'),
 
       notes: val('editNotes')
     };
 
+    const series = editingSeries;
+    try {
+      const start = val('editStart');
+      const end = val('editEndTime');
+      const booking = allBookings.find(b => b.id === payload.bookingId);
+      const duration = bookingDuration(start.slice(-5), end, booking?.bookingType !== 'recurringbooking');
+      if (series) {
+        const dates = recurringDates('edit');
+        if (!dates.length || dates.length > 104) throw new Error('Choose a range with 1–104 occurrences.');
+        Object.assign(payload, recurringRule('edit'), {
+          startTime: start, endTime: end, revision: series.revision,
+          legacyIds: checkedValues('legacyDates')
+        });
+        const { removed } = seriesPreview(dates);
+        const warning = removed.length
+          ? `\n\n${removed.length} upcoming booking(s) will be removed from Google Calendar and marked rejected.`
+          : '';
+        if (!confirm('Apply changes to upcoming bookings in this series?' + warning)) return;
+      } else {
+        Object.assign(payload, { start, duration });
+      }
+    } catch (err) {
+      setText('editMessage', err.message, 'error');
+      return;
+    }
+    button.disabled = true;
     setText('editMessage', 'Saving...');
 
     try {
       const result = await rpc(
-        'editBooking',
+        series ? 'saveBookingSeries' : 'editBooking',
         payload
       );
 
@@ -1840,7 +1916,8 @@ el('editForm').addEventListener(
 
         setText(
           'adminMessage',
-          result.notesChanged
+          series ? `Series saved. ${result.createdCount} added, ${result.updatedCount} updated, ${result.removedCount} removed.`
+          : result.notesChanged
             ? 'Booking notes updated successfully.'
             : 'Booking details updated.',
           'success'
@@ -1904,6 +1981,13 @@ el('normalBookingForm')
       return;
     }
 
+    let duration;
+    try {
+      duration = bookingDuration(val('normalStart'), val('normalEndTime'));
+    } catch (err) {
+      setText('normalBookingMessage', err.message, 'error');
+      return;
+    }
     const payload = {
       name: val('normalOrganizer'),
 
@@ -1919,9 +2003,8 @@ el('normalBookingForm')
       // Multiple venues separated by comma.
       location: val('normalVenue'),
 
-      start: val('normalStart'),
-
-      duration: Number(val('normalDuration')),
+      start: val('normalDate') + 'T' + val('normalStart'),
+      duration,
 
       notes: val('normalNotes')
     };
@@ -1947,7 +2030,7 @@ el('normalBookingForm')
 
       e.target.reset();
 
-      el('normalDuration').value = '2';
+      resetNormalTimes();
 
       await loadBookings();
 
@@ -1969,11 +2052,18 @@ el('normalBookingForm')
    Recurring bookings
 ========================================== */
 
-function recurringDates() {
-  const from = val('recurringFromDate');
-  const until = val('recurringUntilDate');
+function recurringRule(prefix) {
+  return {
+    fromDate: val(prefix + 'FromDate'),
+    untilDate: val(prefix + 'UntilDate'),
+    weekday: Number(val(prefix + 'Weekday')),
+    intervalWeeks: Number(val(prefix + 'IntervalWeeks'))
+  };
+}
 
-  if (!from || !until || from > until) {
+function recurringDates(prefix = 'recurring') {
+  const { fromDate: from, untilDate: until, weekday, intervalWeeks } = recurringRule(prefix);
+  if (!from || !until || from > until || !Number.isSafeInteger(intervalWeeks) || intervalWeeks < 1) {
     return [];
   }
 
@@ -1985,10 +2075,6 @@ function recurringDates() {
     return [];
   }
 
-  const weekday = Number(
-    val('recurringWeekday')
-  );
-
   first.setDate(
     first.getDate() +
     (weekday - first.getDay() + 7) % 7
@@ -1999,7 +2085,7 @@ function recurringDates() {
   for (
     const d = new Date(first);
     d <= last && dates.length <= 104;
-    d.setDate(d.getDate() + 7)
+    d.setDate(d.getDate() + 7 * intervalWeeks)
   ) {
     dates.push(new Date(d));
   }
@@ -2007,52 +2093,65 @@ function recurringDates() {
   return dates;
 }
 
-function renderRecurringPreview() {
-  const dates = recurringDates();
-
-  setText(
-    'recurringCount',
-    dates.length > 104
-      ? 'More than 104 dates'
-      : `${dates.length} occurrence${dates.length === 1 ? '' : 's'
-      }`
-  );
-
-  el('recurringPreview').innerHTML =
-    dates.slice(0, 8).map(d => `
-      <span>
-        ${htmlEscape(
-      d.toLocaleDateString('en-MY', {
-        weekday: 'short',
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric'
-      })
-    )}
-      </span>
-    `).join('') +
-
-    (
-      dates.length > 8
-        ? `<span>+${dates.length - 8} more</span>`
-        : ''
-    );
+function seriesPreview(dates) {
+  const { slots, candidates, rule } = editingSeries;
+  const selected = new Set(checkedValues('legacyDates'));
+  const members = candidates ? slots.filter(slot => selected.has(slot.id)) : slots;
+  const existing = new Set(members.map(slot => slot.day));
+  const wanted = new Set(dates.map(localDate));
+  const next = recurringRule('edit');
+  const sameCycle = next.intervalWeeks === rule.intervalWeeks && next.weekday === rule.weekday;
+  const previousEnd = candidates ? members[members.length - 1].day : rule.untilDate;
+  const upcoming = [], removed = [];
+  const now = Date.now();
+  for (const slot of members) {
+    const start = new Date(slot.start);
+    if (!slot.approved || +start <= now) continue;
+    (wanted.has(slot.day) ? upcoming : removed).push(start);
+  }
+  for (const date of dates) {
+    const day = localDate(date);
+    if (existing.has(day) || (sameCycle && day <= previousEnd)) continue;
+    const start = new Date(day + 'T' + val('editStart'));
+    if (+start > now) upcoming.push(start);
+  }
+  return { upcoming: upcoming.sort((a, b) => a - b), removed: removed.sort((a, b) => a - b) };
 }
 
-for (
-  const input of el('recurringBookingForm')
-    .querySelectorAll('input,select')
-) {
-  input.addEventListener(
-    'input',
-    renderRecurringPreview
-  );
-
-  input.addEventListener(
-    'change',
-    renderRecurringPreview
-  );
+function renderRecurringPreview(prefix = 'recurring') {
+  const dates = recurringDates(prefix);
+  const interval = recurringRule(prefix).intervalWeeks;
+  const frequency = interval === 1 ? 'Weekly' : `Every ${interval} weeks`;
+  const editing = prefix === 'edit';
+  const invalid = dates.length > 104 ? 'More than 104 dates' : !dates.length ? 'No matching dates' : '';
+  let preview = dates;
+  if (editing) {
+    const { upcoming, removed } = seriesPreview(dates);
+    preview = upcoming;
+    setText('editRemovals', !invalid && removed.length
+      ? `Removing ${removed.length} — ${removed.map(d => bookingDay.format(d)).join(' · ')}` : '', 'error');
+  }
+  const label = editing ? 'upcoming' : 'scheduled';
+  setText(prefix + 'Count', invalid ||
+    `${frequency} · ${preview.length} ${label} date${preview.length === 1 ? '' : 's'}`);
+  el(prefix + 'Preview').innerHTML = invalid ? '' :
+    preview.slice(0, 8).map(d => `<span>${htmlEscape(bookingDay.format(d))}</span>`).join('') +
+    (preview.length > 8 ? `<span>+${preview.length - 8} more</span>` : '');
 }
+
+el('editStart').addEventListener('input', () => {
+  if (editingSeries) renderRecurringPreview('edit');
+});
+
+el('recurringBookingForm').addEventListener('input', () => renderRecurringPreview());
+el('seriesFields').addEventListener('input', e => {
+  if (e.target.type === 'checkbox') {
+    const checked = el('legacyDates').querySelectorAll('input:checked');
+    el('editFromDate').value = checked[0].dataset.date;
+    el('editUntilDate').value = checked[checked.length - 1].dataset.date;
+  }
+  renderRecurringPreview('edit');
+});
 
 el('recurringBookingForm')
   .addEventListener('submit', async e => {
@@ -2090,13 +2189,10 @@ el('recurringBookingForm')
     const start = val('recurringStartTime');
     const end = val('recurringEndTime');
 
-    if (end <= start) {
-      setText(
-        'recurringMessage',
-        'End time must follow start time.',
-        'error'
-      );
-
+    try {
+      bookingDuration(start, end, false);
+    } catch (err) {
+      setText('recurringMessage', err.message, 'error');
       return;
     }
 
@@ -2120,15 +2216,9 @@ el('recurringBookingForm')
 
       location: val('recurringVenue'),
 
-      weekday: Number(
-        val('recurringWeekday')
-      ),
-
+      ...recurringRule('recurring'),
       startTime: start,
       endTime: end,
-
-      fromDate: val('recurringFromDate'),
-      untilDate: val('recurringUntilDate'),
 
       organizer: val('recurringOrganizer'),
 
@@ -2150,14 +2240,15 @@ el('recurringBookingForm')
 
     try {
       const result = await rpc(
-        'createRecurringBookings',
+        'saveBookingSeries',
         payload
       );
 
       setText(
         'recurringMessage',
-        `Created ${result.createdCount} bookings. Skipped ${result.skippedCount} blocked/conflicting/error dates.`,
-        'success'
+        `Created ${result.createdCount} bookings. Skipped ${result.skippedCount} dates.` +
+          (result.skipped || []).map(s => ` ${s.date} (${s.reason})`).join(''),
+        result.skippedCount ? 'error' : 'success'
       );
 
       if (result.skipped?.length) {
@@ -2848,6 +2939,15 @@ el('adminAvailabilityDate')
    Initialize
 ========================================== */
 
+function resetNormalTimes() {
+  const start = new Date(Math.ceil((Date.now() + 3600000) / 1800000) * 1800000);
+  if (start.getHours() >= 23) start.setDate(start.getDate() + 1);
+  if (start.getHours() >= 23 || start.getHours() < 9) start.setHours(9, 0);
+  el('normalDate').value = localDate(start);
+  el('normalStart').value = localDateTime(start).slice(11);
+  el('normalEndTime').value = start.getHours() >= 21 ? '23:00' : localDateTime(new Date(+start + 7200000)).slice(11);
+}
+
 (function init() {
   const today = new Date();
 
@@ -2860,10 +2960,7 @@ el('adminAvailabilityDate')
   el('adminAvailabilityDate').value =
     localDate(today);
 
-  el('normalStart').value =
-    localDateTime(
-      new Date(Date.now() + 3600000)
-    );
+  resetNormalTimes();
 
   el('recurringFromDate').value =
     localDate(today);
